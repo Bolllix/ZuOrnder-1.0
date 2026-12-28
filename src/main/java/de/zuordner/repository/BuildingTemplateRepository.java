@@ -117,6 +117,7 @@ public class BuildingTemplateRepository {
         for (Project project : projectRepository.getAllProjects()) {
             if (project.getBuildings() == null) continue;
             for (Building building : project.getBuildings()) {
+                if (LegacySample.isOriginalBuilding(project, building)) continue;
                 result.add(templateEntry(building, "Projekt: " + project.getName(), false));
             }
         }

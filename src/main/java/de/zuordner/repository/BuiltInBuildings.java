@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * ============================================================================
- * BuiltInBuildings – mitgelieferte Beispiel-Gebäude
+ * BuiltInBuildings – mitgelieferte Gebäude
  * ============================================================================
  * Diese Gebäude sind fest im Programm eingebaut. Sie erscheinen im Fenster
  * "Gebäude aus Vorlage / anderem Projekt" als "Mitgelieferte Vorlage" und können
@@ -15,20 +15,14 @@ import java.util.List;
  * Weil sie im Programm selbst stecken, kommen neue Vorlagen automatisch mit
  * jedem Update – auch bei Installationen, die schon Projekte haben.
  *
- * Gebäude A und B werden außerdem im Beispielprojekt verwendet
- * (siehe ProjectRepository.createSampleProject).
- *
  * Bausteine (siehe Room.java):
  *   addSingleBed  -> 1 Schlafplatz (Einzelbett)
- *   addDoubleBed  -> 2 Schlafplätze (Doppelbett, Seite A und B)
  *   addBunkBed    -> 2 Schlafplätze (Hochbett unten + oben)
  */
 public final class BuiltInBuildings {
 
-    /** Feste IDs, damit die Vorlagen bei jedem Start gleich heißen */
+    /** Feste ID der mitgelieferten Vorlage */
     public static final String NEUMUEHLE_ID = "builtin-seminarhaus-neumuehle";
-    public static final String EXAMPLE_A_ID = "builtin-beispiel-gebaeude-a";
-    public static final String EXAMPLE_B_ID = "builtin-beispiel-gebaeude-b";
 
     private BuiltInBuildings() {
         // Nur statische Methoden – keine Objekte nötig
@@ -36,7 +30,7 @@ public final class BuiltInBuildings {
 
     /** Alle mitgelieferten Vorlagen (jedes Mal frisch erzeugt). */
     public static List<Building> all() {
-        return List.of(seminarhausNeumuehle(), exampleBuildingA(), exampleBuildingB());
+        return List.of(seminarhausNeumuehle());
     }
 
     /**
@@ -79,61 +73,6 @@ public final class BuiltInBuildings {
 
         return b;
     }
-
-    /**
-     * Beispiel-Gebäude A: zwei Doppelzimmer (für Paare) und zwei Zweibettzimmer
-     * im Erdgeschoss (für Senioren) – 8 Betten.
-     */
-    public static Building exampleBuildingA() {
-        Building b = new Building("Gebäude A (Paare & Senioren)");
-        b.setId(EXAMPLE_A_ID);
-
-        Room r1 = new Room("Doppelzimmer 101", 1, false, b.getName());
-        r1.addDoubleBed("Doppelbett 101");
-
-        Room r2 = new Room("Doppelzimmer 102", 1, false, b.getName());
-        r2.addDoubleBed("Doppelbett 102");
-
-        Room r3 = new Room("Zweibettzimmer EG-01", 0, false, b.getName());
-        r3.addSingleBed("Einzelbett EG-01 A");
-        r3.addSingleBed("Einzelbett EG-01 B");
-
-        Room r4 = new Room("Zweibettzimmer EG-02", 0, false, b.getName());
-        r4.addSingleBed("Einzelbett EG-02 A");
-        r4.addSingleBed("Einzelbett EG-02 B");
-
-        b.getRooms().add(r1);
-        b.getRooms().add(r2);
-        b.getRooms().add(r3);
-        b.getRooms().add(r4);
-        return b;
-    }
-
-    /** Beispiel-Gebäude B: zwei Jugendzimmer mit je 4 Hochbetten – 16 Betten. */
-    public static Building exampleBuildingB() {
-        Building b = new Building("Gebäude B (Jugendtrakt)");
-        b.setId(EXAMPLE_B_ID);
-
-        Room r5 = new Room("Zimmer 201", 1, false, b.getName());
-        r5.addBunkBed("Hochbett 1");
-        r5.addBunkBed("Hochbett 2");
-        r5.addBunkBed("Hochbett 3");
-        r5.addBunkBed("Hochbett 4");
-
-        Room r6 = new Room("Zimmer 202", 1, false, b.getName());
-        r6.addBunkBed("Hochbett 5");
-        r6.addBunkBed("Hochbett 6");
-        r6.addBunkBed("Hochbett 7");
-        r6.addBunkBed("Hochbett 8");
-
-        b.getRooms().add(r5);
-        b.getRooms().add(r6);
-        return b;
-    }
-
-    // ------------------------------------------------------------------------
-    // Kleine Bauhelfer
-    // ------------------------------------------------------------------------
 
     /** Zimmer mit zwei Einzelbetten. */
     private static Room twoBedRoom(String name, int floor, Building building) {

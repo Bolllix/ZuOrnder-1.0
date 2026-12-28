@@ -6,6 +6,7 @@ import de.zuordner.model.*;
 import org.springframework.stereotype.Repository;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -32,9 +33,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Repository
 public class ProjectRepository {
 
-    /** ID des mitgelieferten Beispielprojekts */
-    public static final String SAMPLE_PROJECT_ID = "sample-project-01";
-
     /** Alle Projekte im Arbeitsspeicher: Projekt-ID -> Projekt */
     private final Map<String, Project> projects = new ConcurrentHashMap<>();
     /** Wandelt Java-Objekte in JSON-Text um und zurück (INDENT_OUTPUT = schön eingerückt) */
@@ -57,13 +55,6 @@ public class ProjectRepository {
 
         initStorage();
         loadProjectsFromDisk();
-
-        // Beim allerersten Start (noch gar keine Projekte) das Beispielprojekt anlegen.
-        // Löscht man das Beispielprojekt später, kommt es nicht ungefragt zurück.
-        if (projects.isEmpty()) {
-            Project sample = createSampleProject();
-            saveProject(sample);
-        }
     }
 
     /**
@@ -105,11 +96,16 @@ public class ProjectRepository {
                         try {
                             Project project = objectMapper.readValue(f, Project.class);
                             if (project != null && project.getId() != null) {
-                                if (ProjectMigration.migrate(project)) {
+                                boolean migrated = ProjectMigration.migrate(project);
+                                updateAssignmentStatus(project);
+                                if (LegacySample.isUnchanged(project)) {
+                                    archiveSample(f.toPath());
+                                    continue;
+                                }
+                                if (migrated) {
                                     backupBeforeMigration(f);
                                     saveProjectToDisk(project);
                                 }
-                                updateAssignmentStatus(project);
                                 projects.put(project.getId(), project);
                             }
                         } catch (Exception e) {
@@ -120,6 +116,16 @@ public class ProjectRepository {
             }
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    /** Die unveränderte Demo aus der Projektliste nehmen, ohne eine Sicherung zu überschreiben. */
+    private static void archiveSample(Path file) {
+        Path backup = file.resolveSibling(file.getFileName() + ".muster-backup");
+        try {
+            if (!Files.exists(backup)) Files.move(file, backup);
+        } catch (IOException e) {
+            System.err.println("Musterprojekt bleibt als Datei erhalten: " + e.getMessage());
         }
     }
 
@@ -204,66 +210,5 @@ public class ProjectRepository {
         } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-
-    /**
-     * Baut das Beispielprojekt "Muster-Jugendherberge", mit dem man alle
-     * Standard-Regeln ausprobieren kann:
-     *  - 2 Paare (eins davon Senioren) -> Paar-Regel + Paar-Ausnahme bei Geschlechtertrennung
-     *  - 2 einzelne Senioren          -> Senioren-Regel (nicht ins obere Hochbett)
-     *  - 8 Jungen, 8 Mädchen in Gruppen -> Gruppen-Regel + Geschlechtertrennung
-     * Es gibt genug passende Betten, sodass ALLE Regeln gleichzeitig erfüllt werden können.
-     * ("static" = man braucht dafür kein ProjectRepository-Objekt, praktisch für Tests.)
-     */
-    public static Project createSampleProject() {
-        Project p = new Project("Muster-Jugendherberge (Vollständig)",
-                "Beispielprojekt mit 22 Teilnehmern (2 Paare, Senioren, Jungen- und Mädchengruppe), "
-                        + "2 Gebäuden und allen Standard-Regeln.");
-        p.setId(SAMPLE_PROJECT_ID);
-
-        // --- Teilnehmer ---------------------------------------------------------
-        List<Person> persons = new ArrayList<>();
-
-        // Paar 1 (Senioren)
-        persons.add(new Person("Mustermann", "Max", "maennlich", 72, "PAAR_MUSTERMANN"));
-        persons.add(new Person("Musterfrau", "Erika", "weiblich", 70, "PAAR_MUSTERMANN"));
-
-        // Paar 2 (junge Erwachsene)
-        persons.add(new Person("Mustermann", "Felix", "maennlich", 28, "PAAR_FELIX_LISA"));
-        persons.add(new Person("Musterfrau", "Lisa", "weiblich", 26, "PAAR_FELIX_LISA"));
-
-        // Einzelne Senioren (> 65) -> testet "Senioren nicht ins obere Hochbett"
-        persons.add(new Person("Mustermann", "Otto", "maennlich", 78, null, "Senioren-Club"));
-        persons.add(new Person("Musterfrau", "Gerti", "weiblich", 75, null, "Senioren-Club"));
-
-        // Jungengruppe (8 Personen) -> testet Gruppen-Regel und Geschlechtertrennung
-        for (int i = 1; i <= 8; i++) {
-            persons.add(new Person("Mustermann", "Junge " + i, "maennlich", 12 + i, null, "Jugendgruppe-Jungs"));
-        }
-
-        // Mädchengruppe (8 Personen)
-        for (int i = 1; i <= 8; i++) {
-            persons.add(new Person("Musterfrau", "Mädchen " + i, "weiblich", 12 + i, null, "Jugendgruppe-Mädels"));
-        }
-
-        p.setPersons(persons);
-
-        // --- Gebäude, Räume, Betten (24 Betten, alle Räume neutral) -------------
-        // Neutral = nicht als Mädchen-/Jungenzimmer markiert. Wer wohin kommt,
-        // entscheidet die Optimierung anhand der Regeln.
-        // Die beiden Gebäude sind dieselben wie die mitgelieferten Vorlagen
-        // (siehe BuiltInBuildings), bekommen hier aber eigene, neue IDs.
-        for (Building building : List.of(BuiltInBuildings.exampleBuildingA(), BuiltInBuildings.exampleBuildingB())) {
-            building.setId(UUID.randomUUID().toString());
-            p.getBuildings().add(building);
-        }
-
-        // --- Regeln: alle 4 Standard-Regeln, eingeschaltet ----------------------
-        List<DynamicRule> rules = new ArrayList<>();
-        for (StandardRule standard : StandardRule.values()) {
-            rules.add(standard.createDefaultRule());
-        }
-        p.setRules(rules);
-        return p;
     }
 }

@@ -1,5 +1,11 @@
 # Änderungen (Changelog)
 
+## Version 2.2.1 – 28.12.2026
+
+* Beim ersten Start ist die Projektliste leer. Ein neues Projekt lässt sich über „Projekt erstellen“ anlegen.
+* Das Seminarhaus Neumühle bleibt als einzige mitgelieferte Vorlage. Die Beispielgebäude A und B entfallen.
+* Beim Update wird das unveränderte Musterprojekt einschließlich reiner Probeberechnungen unter `sample-project-01.json.muster-backup` gesichert. Eigene Projekte, eigene Vorlagen und bearbeitete Musterdaten bleiben erhalten.
+
 ## Version 2.2.0 – 28.12.2026
 
 * **Windows-Updates** – Der Updater prüft Version und Prüfsumme, wartet auf das Ende der laufenden App und tauscht die Programmdatei aus. Er behält eine Sicherung für den Fall, dass der neue Prozess gleich wieder endet. Das Updatefenster unterscheidet zwischen „aktuell“ und „offline“.

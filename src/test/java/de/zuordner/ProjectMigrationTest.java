@@ -115,7 +115,7 @@ class ProjectMigrationTest {
 
     @Test
     void neuesProjektBrauchtKeineReparatur() {
-        Project project = ProjectRepository.createSampleProject();
+        Project project = TestProjects.legacySample();
         assertFalse(ProjectMigration.migrate(project));
     }
 
@@ -135,6 +135,6 @@ class ProjectMigrationTest {
         assertFalse(loaded.getRules().get(0).getId().isBlank());
         assertEquals(StandardRule.COUPLES_TOGETHER, loaded.getRules().get(0).getStandardKey());
         // Es gibt schon ein Projekt -> kein Beispielprojekt anlegen
-        assertTrue(repository.getProjectById(ProjectRepository.SAMPLE_PROJECT_ID).isEmpty());
+        assertTrue(repository.getProjectById("sample-project-01").isEmpty());
     }
 }

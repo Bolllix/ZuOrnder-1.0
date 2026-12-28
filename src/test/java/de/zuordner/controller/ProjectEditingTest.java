@@ -1,5 +1,6 @@
 package de.zuordner.controller;
 
+import de.zuordner.TestProjects;
 import de.zuordner.engine.AssignmentService;
 import de.zuordner.engine.RuleEngine;
 import de.zuordner.model.*;
@@ -30,8 +31,10 @@ class ProjectEditingTest {
     @BeforeEach
     void init() {
         projects = new ProjectRepository(temp.resolve("projects"));
-        id = ProjectRepository.SAMPLE_PROJECT_ID;
-        project = projects.getProjectById(id).orElseThrow();
+        project = TestProjects.legacySample();
+        id = "eigenes-projekt";
+        project.setId(id);
+        projects.saveProject(project);
         assignments = new AssignmentController(new AssignmentService(new RuleEngine()), projects);
         persons = new PersonController(projects);
     }

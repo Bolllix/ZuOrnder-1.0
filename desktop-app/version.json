@@ -1,7 +1,7 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "buildDate": "2026-12-28",
-  "notes": "Neu in 2.2.0 sind der verbesserte Excel-Import, die Mehrfachauswahl, bearbeitbare Zimmer und die Planübersicht. Bleibt nach dem Update die alte Version sichtbar, starte Windows neu und öffne vor ZuORDNER einmal „ZuORDNER aktualisieren.vbs“ im Programmordner.",
+  "notes": "Gebäude A und B sowie das unveränderte Musterprojekt entfallen. Die Neumühle, eigene Projekte und eigene Vorlagen bleiben erhalten. Falls Version 2.1 nach dem Update weiter erscheint, starte Windows neu und öffne vor ZuORDNER einmal „ZuORDNER aktualisieren.vbs“.",
   "jarUrl": "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar",
-  "sha256": "a5ae271f690add2bcbb4691998f5aca09a81dcf84ebc6fc2f12931264ec86e9d"
+  "sha256": "ba34756d611a06d525ff8a773d3f77f5a2b82f8a18fdf0c32873b1ca17c9bc0e"
 }

@@ -1,5 +1,5 @@
 ===================================================
- ZuORDNER - Lokale Windows Desktop-Version (2.2)
+ ZuORDNER - Lokale Windows Desktop-Version (2.2.1)
 ===================================================
 
 0. Voraussetzung:
@@ -10,6 +10,8 @@
    Mache einfach einen Doppelklick auf "ZuORDNER starten.vbs".
    Die Anwendung startet im Hintergrund und öffnet sich
    automatisch in deinem Webbrowser (unter http://localhost:8080).
+   Beim ersten Start kannst du mit „Projekt erstellen“ dein erstes
+   eigenes Projekt anlegen.
 
 2. Desktop-Symbol anlegen (optional):
    Mache einen Doppelklick auf "Desktop-Verknuepfung erstellen.vbs".
@@ -59,6 +61,11 @@
    - Zimmer lassen sich in Gebäuden und in eigenen Vorlagen bearbeiten.
    - Vor der Berechnung siehst du Gebäude, Betten und Regeln. Ändert
      sich etwas, bleibt der letzte Plan als "veraltet" erhalten.
+
+9. Neu in Version 2.2.1
+   - Das Musterprojekt und die mitgelieferten Gebäude A und B entfallen.
+     Ein unverändertes Musterprojekt wird als .muster-backup gesichert.
+     Bearbeitete Projekte und eigene Gebäudevorlagen bleiben erhalten.
 
 Viel Freude mit ZuORDNER!
 ===================================================

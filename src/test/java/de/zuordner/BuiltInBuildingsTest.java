@@ -53,7 +53,7 @@ class BuiltInBuildingsTest {
                 .map(item -> item.get("name"))
                 .toList();
 
-        assertEquals(List.of("Seminarhaus Neumühle", "Gebäude A (Paare & Senioren)", "Gebäude B (Jugendtrakt)"), builtInNames);
+        assertEquals(List.of("Seminarhaus Neumühle"), builtInNames);
         // Mitgelieferte Vorlagen lassen sich nicht löschen
         assertFalse(templates.deleteTemplate(BuiltInBuildings.NEUMUEHLE_ID));
     }
@@ -72,13 +72,12 @@ class BuiltInBuildingsTest {
     }
 
     @Test
-    void beispielprojektBehaeltSeineZweiGebaeude() {
-        Project sample = ProjectRepository.createSampleProject();
-        assertEquals(2, sample.getBuildings().size());
-        assertEquals("Gebäude A (Paare & Senioren)", sample.getBuildings().get(0).getName());
-        assertEquals("Gebäude B (Jugendtrakt)", sample.getBuildings().get(1).getName());
-        // eigene IDs, nicht die der Vorlagen
-        assertNotEquals(BuiltInBuildings.EXAMPLE_A_ID, sample.getBuildings().get(0).getId());
+    void leereInstallationBleibtAuchNachLoeschenUndNeustartLeer() {
+        var projects = new ProjectRepository(tempDir);
+        assertTrue(projects.getAllProjects().isEmpty());
+        Project own = projects.saveProject(new Project("Freizeit", ""));
+        assertTrue(projects.deleteProject(own.getId()));
+        assertTrue(new ProjectRepository(tempDir).getAllProjects().isEmpty());
     }
 
     @Test

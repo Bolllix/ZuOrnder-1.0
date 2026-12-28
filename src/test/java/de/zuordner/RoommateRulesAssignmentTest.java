@@ -3,7 +3,6 @@ package de.zuordner;
 import de.zuordner.engine.AssignmentService;
 import de.zuordner.engine.RuleEngine;
 import de.zuordner.model.*;
-import de.zuordner.repository.ProjectRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -49,7 +48,7 @@ class RoommateRulesAssignmentTest {
     }
 
     private static Project sampleWithOnly(StandardRule... activeKeys) {
-        Project project = ProjectRepository.createSampleProject();
+        Project project = TestProjects.legacySample();
         Set<StandardRule> active = EnumSet.noneOf(StandardRule.class);
         active.addAll(Arrays.asList(activeKeys));
         for (DynamicRule rule : project.getRules()) {
@@ -72,7 +71,7 @@ class RoommateRulesAssignmentTest {
 
     @Test
     void beispielprojektMitAllenRegelnErfuelltAlles() {
-        Project project = ProjectRepository.createSampleProject();
+        Project project = TestProjects.legacySample();
         AssignmentResult result = calculate(project);
         Map<String, String> rooms = roomOfPerson(result);
 
@@ -227,8 +226,11 @@ class RoommateRulesAssignmentTest {
 
     @Test
     void gleicheEingabeErgibtGleichesErgebnis() {
-        AssignmentResult first = calculate(ProjectRepository.createSampleProject());
-        AssignmentResult second = calculate(ProjectRepository.createSampleProject());
+        AssignmentResult first = calculate(TestProjects.legacySample());
+        Project copy = TestProjects.legacySample();
+        copy.getPersons().forEach(person -> person.setId(UUID.randomUUID().toString()));
+        copy.getAllBeds().forEach(bed -> bed.setId(UUID.randomUUID().toString()));
+        AssignmentResult second = calculate(copy);
 
         // IDs sind bei jedem Aufbau neu – darum über Personen- und Bettnamen vergleichen
         List<String> a = first.getAssignments().stream().map(p -> p.getPersonName() + "->" + p.getBedName()).sorted().toList();
