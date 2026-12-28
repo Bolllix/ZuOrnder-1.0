@@ -1,5 +1,16 @@
 # Änderungen (Changelog)
 
+## Version 2.2.0 – 28.12.2026
+
+* **Windows-Updates** – Der Updater prüft Version und Prüfsumme, wartet auf das Ende der laufenden App und tauscht die Programmdatei aus. Er behält eine Sicherung für den Fall, dass der neue Prozess gleich wieder endet. Das Updatefenster unterscheidet zwischen „aktuell“ und „offline“.
+* **Wechsel von 2.0 oder 2.1** – Falls nach dem Update noch die alte Version erscheint, Windows neu starten und vor dem Öffnen von ZuORDNER einmal `ZuORDNER aktualisieren.vbs` aus dem Programmordner ausführen. Die bisherige App kann den Download beim Beenden zu früh löschen.
+
+* **Excel- und CSV-Import** – Die Vorschau zeigt fünf Zeilen und die Gesamtzahl aller Datenzeilen. Bis zur Bestätigung kannst du zurückgehen und die Zuordnung korrigieren. Die Kopfzeile wird wie in Excel ab 1 gezählt.
+* **Geschlecht** – Import und Zimmerverteilung erkennen unter anderem M, W, F, D, Male, Female, Mädchen und nicht-binär. Uneindeutige Einträge bleiben erhalten und erscheinen als Hinweis bei der Prüfung.
+* **Teilnehmer** – Über die Kontrollkästchen kannst du einzelne Personen oder alle Suchtreffer markieren. Die Auswahl bleibt bei einer neuen Suche erhalten. „Alle Teilnehmer löschen“ gilt für das ganze Projekt. Beide Aktionen fragen vor dem Löschen nach.
+* **Zimmer** – Name, Etage und Zimmerart lassen sich im Projekt und in der Vorlagenbibliothek ändern. Mitgelieferte Gebäude und Gebäude aus anderen Projekten kannst du als eigene Vorlage speichern oder direkt als Kopie übernehmen.
+* **Belegungsoptimierung** – Die Übersicht zeigt Teilnehmer, Paare, Gruppen, Gebäude, Kapazitäten und Regeln. Bei Änderungen bleibt der letzte Plan samt damaligen Teilnehmerdaten gespeichert. Der Plan und sein Excel-Export werden als veraltet gekennzeichnet. Die nächste Berechnung ersetzt diesen Stand.
+
 ## Version 2.1.0 – 15.10.2026
 
 ### Neu

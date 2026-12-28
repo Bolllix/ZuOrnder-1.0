@@ -17,6 +17,19 @@ import java.util.Map;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AssignmentResult {
+    /** Genau ein Planstand, unabhängig von später bearbeiteten Projektdaten. */
+    public record Inputs(List<Person> persons, List<Building> buildings, List<DynamicRule> rules) {}
+    private Inputs inputs;
+    private String calculatedAt;
+    private boolean outdated;
+
+    public Inputs getInputs() { return inputs; }
+    public void setInputs(Inputs inputs) { this.inputs = inputs; }
+    public String getCalculatedAt() { return calculatedAt; }
+    public void setCalculatedAt(String calculatedAt) { this.calculatedAt = calculatedAt; }
+    public boolean isOutdated() { return outdated; }
+    public void setOutdated(boolean outdated) { this.outdated = outdated; }
+
     /** Alle Zuordnungen "Person -> Bett" inklusive Punkte und Begründungen */
     private List<AssignmentPair> assignments;
     /** IDs der Personen, die kein Bett bekommen haben */

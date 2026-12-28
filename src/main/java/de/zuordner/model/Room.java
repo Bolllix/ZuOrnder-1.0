@@ -113,6 +113,16 @@ public class Room {
         return beds.size();
     }
 
+    /** Raumdaten werden auch für Bett-Regeln und den Export verwendet. */
+    public void syncLocation(String buildingName) {
+        this.buildingName = buildingName;
+        for (Bed bed : beds) {
+            bed.setBuildingName(buildingName);
+            bed.setRoomName(name);
+            bed.setFloor(floor);
+        }
+    }
+
     /** Fügt ein Bett hinzu und überträgt Raumname, Etage und Gebäudename auf das Bett. */
     public void addBed(Bed bed) {
         bed.setRoomName(this.name);

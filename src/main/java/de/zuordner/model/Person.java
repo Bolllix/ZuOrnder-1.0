@@ -2,8 +2,10 @@ package de.zuordner.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * ============================================================================
@@ -84,6 +86,36 @@ public class Person {
 
     public void setLastname(String lastname) {
         this.lastname = lastname;
+    }
+
+    private static final Pattern LABEL_SEPARATOR = Pattern.compile("[\\s()/‐‑-]+");
+    private static final Pattern NON_BINARY = Pattern.compile("non[\\s_‐‑-]*binary|nicht[\\s_‐‑-]*binae?r");
+
+    /** Gemeinsame Schreibweisen für Import und Regeln. Bei Mehrdeutigkeit nicht raten. */
+    public static String canonicalGender(String value) {
+        if (value == null || value.isBlank()) return null;
+        if ("maennlich".equals(value) || "weiblich".equals(value) || "divers".equals(value)) return value;
+
+        String key = value.replace('\u00a0', ' ').strip().toLowerCase(Locale.ROOT)
+                .replace("ä", "ae").replace("\uFE0F", "").replace(".", "");
+        if (NON_BINARY.matcher(key).matches()) return "divers";
+        // Bei Kombinationen wie „F (weiblich)“ müssen beide Angaben übereinstimmen.
+        String result = null;
+        for (String part : LABEL_SEPARATOR.split(key)) {
+            if (part.isEmpty()) continue;
+            String label = switch (part) {
+                case "m", "maennlich", "mannlich", "maennl", "mannl", "mann", "herr", "j", "junge",
+                     "jungen", "male", "man", "boy", "mr", "♂" -> "maennlich";
+                case "w", "f", "weiblich", "weibl", "wbl", "frau", "maedchen", "madchen", "maedel",
+                     "maedels", "female", "woman", "girl", "mrs", "ms", "miss", "♀" -> "weiblich";
+                case "d", "div", "divers", "diverse", "x", "nb",
+                     "anderes", "andere", "sonstiges", "other" -> "divers";
+                default -> null;
+            };
+            if (label == null || (result != null && !result.equals(label))) return null;
+            result = label;
+        }
+        return result;
     }
 
     public String getGender() {

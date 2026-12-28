@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayOutputStream;
+import java.time.Instant;
 import java.util.*;
 
 /**
@@ -46,11 +47,10 @@ public class AssignmentController {
     public ResponseEntity<AssignmentResult> calculateAssignment(@PathVariable String projectId) {
         return projectRepository.getProjectById(projectId)
                 .map(project -> {
-                    AssignmentResult result = assignmentService.calculateAssignment(
-                            project.getPersons(),
-                            project.getBuildings(),
-                            project.getRules()
-                    );
+                    AssignmentResult.Inputs inputs = projectRepository.copyInputs(project);
+                    AssignmentResult result = assignmentService.calculateAssignment(inputs.persons(), inputs.buildings(), inputs.rules());
+                    result.setInputs(inputs);
+                    result.setCalculatedAt(Instant.now().toString());
                     project.setAssignmentResult(result);
                     projectRepository.saveProject(project);
                     return ResponseEntity.ok(result);
@@ -110,10 +110,14 @@ public class AssignmentController {
         if (result == null) {
             result = assignmentService.calculateAssignment(project.getPersons(), project.getBuildings(), project.getRules());
         }
+        // Auch beim Export nie alte Zuordnungen mit neuen Räumen oder Personen mischen.
+        List<Person> persons = result.getInputs() == null ? project.getPersons() : result.getInputs().persons();
+        List<Building> buildings = result.getInputs() == null ? project.getBuildings() : result.getInputs().buildings();
+        String prefix = result.isOutdated() ? "VERALTET - " : "";
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             // Tabellenblatt 1: Zimmerbelegung
-            Sheet sheet1 = workbook.createSheet("Zimmerbelegung");
+            Sheet sheet1 = workbook.createSheet(prefix + "Zimmerbelegung");
 
             // Aussehen der Überschriftenzeile: fett, weiße Schrift auf dunkelblauem Grund
             CellStyle headerStyle = workbook.createCellStyle();
@@ -140,12 +144,12 @@ public class AssignmentController {
             }
 
             Map<String, Person> personMap = new HashMap<>();
-            for (Person p : project.getPersons()) {
+            for (Person p : persons) {
                 personMap.put(p.getId(), p);
             }
 
             int rowIdx1 = 1;
-            for (Building b : project.getBuildings()) {
+            for (Building b : buildings) {
                 for (Room r : b.getRooms()) {
                     for (Bed bed : r.getBeds()) {
                         Row row = sheet1.createRow(rowIdx1++);
@@ -175,7 +179,7 @@ public class AssignmentController {
             }
 
             // Tabellenblatt 2: Teilnehmerliste
-            Sheet sheet2 = workbook.createSheet("Teilnehmerliste");
+            Sheet sheet2 = workbook.createSheet(prefix + "Teilnehmerliste");
             Row headerRow2 = sheet2.createRow(0);
             String[] headers2 = {"Vorname", "Nachname", "Geschlecht", "Alter", "Paar-ID", "Gruppe", "Zugewiesener Raum", "Zugewiesenes Bett", "Hinweis"};
             for (int i = 0; i < headers2.length; i++) {
@@ -190,7 +194,7 @@ public class AssignmentController {
             }
 
             int rowIdx2 = 1;
-            for (Person p : project.getPersons()) {
+            for (Person p : persons) {
                 Row row = sheet2.createRow(rowIdx2++);
                 row.createCell(0).setCellValue(p.getFirstname() != null ? p.getFirstname() : "");
                 row.createCell(1).setCellValue(p.getLastname() != null ? p.getLastname() : "");
@@ -221,7 +225,7 @@ public class AssignmentController {
             byte[] bytes = out.toByteArray();
 
             // Sonderzeichen im Dateinamen durch "_" ersetzen (z.B. Leerzeichen, Umlaute)
-            String fileName = "Belegungsplan_" + project.getName().replaceAll("[^a-zA-Z0-9_-]", "_") + ".xlsx";
+            String fileName = prefix + "Belegungsplan_" + project.getName().replaceAll("[^a-zA-Z0-9_-]", "_") + ".xlsx";
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")

@@ -58,10 +58,9 @@ public class TableMappingService {
             }
         }
 
-        // rowIndex = Zeilennummer wie in Excel (Zeile 1 = Überschrift), für verständliche Warnungen
-        int rowIndex = 1;
-        for (List<String> row : rows) {
-            rowIndex++;
+        for (int i = 0; i < rows.size(); i++) {
+            List<String> row = rows.get(i);
+            int rowIndex = tableData.rowNumber(i);
             if (row == null || row.isEmpty()) continue;
 
             Person person = new Person();
@@ -122,7 +121,13 @@ public class TableMappingService {
                 break;
             case "gender":
             case "geschlecht":
-                person.setGender(normalizeGender(rawValue));
+            case "sex":
+                String gender = Person.canonicalGender(rawValue);
+                if (gender == null) {
+                    result.getWarnings().add("Zeile " + rowIndex + " – Geschlecht „" + rawValue
+                            + "“ nicht eindeutig. Der Eintrag bleibt erhalten. Bitte nach dem Import prüfen.");
+                }
+                person.setGender(gender != null ? gender : rawValue);
                 break;
             case "age":
             case "alter":
@@ -170,30 +175,5 @@ public class TableMappingService {
                 person.getCustomAttributes().put(attribute, rawValue);
                 break;
         }
-    }
-
-    /**
-     * Vereinheitlicht Geschlechtsangaben: "Weiblich", "w", "Mädchen", "F" -> "weiblich",
-     * "Männlich", "m", "Junge", "male" -> "maennlich", "d"/"divers" -> "divers".
-     * Alles andere bleibt unverändert stehen.
-     *
-     * Reihenfolge ist wichtig: "Mädchen" beginnt mit "m" und "female" enthält
-     * "male" – darum wird WEIBLICH zuerst geprüft. (In Version 1.x wurde
-     * "Mädchen" fälschlich als männlich erkannt.)
-     */
-    static String normalizeGender(String input) {
-        if (input == null) return "unbekannt";
-        String lower = input.trim().toLowerCase(Locale.GERMAN);
-        if (lower.startsWith("mäd") || lower.startsWith("maed") || lower.startsWith("w") || lower.startsWith("f")
-                || lower.contains("weiblich") || lower.contains("female")) {
-            return "weiblich";
-        }
-        if (lower.startsWith("m") || lower.startsWith("j") || lower.contains("männlich") || lower.contains("maennlich")) {
-            return "maennlich";
-        }
-        if (lower.startsWith("d") || lower.contains("divers")) {
-            return "divers";
-        }
-        return input;
     }
 }

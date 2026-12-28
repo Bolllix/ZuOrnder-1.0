@@ -4,7 +4,7 @@
 // Wichtig für die Regeln: Paare bekommen dieselbe Paar-ID (z.B. "P1"), Mitglieder
 // einer Gruppe/Klasse denselben Gruppennamen. Daran erkennt die Optimierung,
 // wer zusammen in ein Zimmer soll.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Project, Person } from '../types';
 import { api } from '../services/api';
 import { Users, Plus, Search, User, Heart, Users2, Trash2, Edit3, X, Check } from 'lucide-react';
@@ -18,6 +18,10 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deletion, setDeletion] = useState<{ ids: string[]; title: string; note?: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
 
   // Formular "Neuen Teilnehmer anlegen"
   const [firstname, setFirstname] = useState('');
@@ -67,8 +71,8 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
     setEditingPerson(person);
     setEditFirstname(person.firstname || '');
     setEditLastname(person.lastname || '');
-    setEditGender(person.gender || 'maennlich');
-    setEditAge(person.age || 20);
+    setEditGender(person.gender || '');
+    setEditAge(person.age ?? 20);
     setEditPartnerId(person.partnerId || '');
     setEditGroupId(person.groupId || '');
     setEditDesiredFloor(person.desiredFloor !== undefined && person.desiredFloor !== null ? String(person.desiredFloor) : '');
@@ -101,13 +105,24 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
     }
   };
 
-  const handleDeletePerson = async (id: string) => {
-    if (!confirm('Teilnehmer wirklich löschen?')) return;
+  const confirmDelete = (ids: string[], title: string, note?: string) => {
+    if (!ids.length) return;
+    setDeletion({ ids, title, note });
+    deleteDialog.current?.showModal();
+  };
+
+  const handleDelete = async () => {
+    if (!deletion || deleting) return;
+    setDeleting(true);
     try {
-      const updated = await api.deletePerson(project.id, id);
+      const updated = await api.deletePersons(project.id, deletion.ids);
       onProjectUpdate(updated);
+      setSelectedIds(new Set(updated.persons.filter(p => selectedIds.has(p.id)).map(p => p.id)));
+      deleteDialog.current?.close();
     } catch {
-      alert('Fehler beim Löschen.');
+      alert('Die Teilnehmer konnten nicht gelöscht werden. Bitte aktualisiere die Liste und prüfe die Auswahl.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -116,11 +131,23 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
     const full = `${p.firstname || ''} ${p.lastname || ''} ${p.groupId || ''} ${p.partnerId || ''}`.toLowerCase();
     return full.includes(searchTerm.toLowerCase());
   });
+  const selectedVisible = filteredPersons.filter(p => selectedIds.has(p.id)).length;
+  const hiddenCount = selectedIds.size - selectedVisible;
+  const toggleSelection = (persons: Person[], checked: boolean) => {
+    setSelectedIds(previous => {
+      const next = new Set(previous);
+      for (const { id } of persons) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
             <Users className="w-7 h-7 text-indigo-400" /> Teilnehmerverwaltung
@@ -130,7 +157,7 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             <input
@@ -258,6 +285,9 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
                   onChange={(e) => setEditGender(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-200 text-xs"
                 >
+                  {!['maennlich', 'weiblich', 'divers'].includes(editGender) && (
+                    <option value={editGender}>{editGender || 'Keine Angabe'}</option>
+                  )}
                   <option value="maennlich">männlich</option>
                   <option value="weiblich">weiblich</option>
                   <option value="divers">divers</option>
@@ -345,75 +375,135 @@ export const ParticipantManager: React.FC<ParticipantManagerProps> = ({ project,
 
       {/* Participant List Table */}
       <div className="glass-panel rounded-2xl overflow-hidden border border-slate-800">
-        <table className="w-full text-left text-sm text-slate-300">
-          <thead className="bg-slate-800/80 text-xs uppercase tracking-wider text-slate-400 border-b border-slate-700/60">
-            <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Geschlecht</th>
-              <th className="px-4 py-3">Alter</th>
-              <th className="px-4 py-3">Paar-ID</th>
-              <th className="px-4 py-3">Gruppe</th>
-              <th className="px-4 py-3 text-right">Aktionen</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/60">
-            {filteredPersons.length === 0 ? (
+        <div className="flex flex-wrap gap-3 items-center justify-between px-4 py-3 bg-slate-900/50 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <span aria-live="polite" className={selectedIds.size ? 'text-indigo-200 font-semibold' : 'text-slate-400'}>
+              {selectedIds.size ? `${selectedIds.size} ausgewählt` : searchTerm ? `${filteredPersons.length} Treffer` : 'Teilnehmer auswählen'}
+              {hiddenCount > 0 && ` · davon ${hiddenCount} ausgeblendet`}
+            </span>
+            {selectedIds.size > 0 && (
+              <>
+                <button onClick={() => setSelectedIds(new Set())} className="text-xs text-slate-300 hover:underline">
+                  Auswahl aufheben
+                </button>
+                <button onClick={() => confirmDelete([...selectedIds], `${selectedIds.size} ausgewählte Teilnehmer löschen?`,
+                  hiddenCount ? `Davon sind ${hiddenCount} durch die Suche ausgeblendet.` : undefined)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-2 text-white text-xs font-medium">
+                  <Trash2 className="size-4" /> Auswahl löschen
+                </button>
+              </>
+            )}
+          </div>
+          <button disabled={!project.persons.length}
+            onClick={() => confirmDelete(project.persons.map(p => p.id), `Alle ${project.persons.length} Teilnehmer löschen?`,
+              searchTerm ? 'Das betrifft auch alle Teilnehmer außerhalb der Suchergebnisse.' : undefined)}
+            className="inline-flex items-center gap-2 px-3 py-2 text-xs text-rose-300 hover:bg-rose-500/10 border border-rose-400/25 rounded-lg disabled:opacity-40">
+            <Trash2 className="size-4" /> Alle Teilnehmer löschen
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-slate-300">
+            <thead className="bg-slate-800/80 text-xs uppercase tracking-wider text-slate-400 border-b border-slate-700/60">
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                  Keine Teilnehmer gefunden.
-                </td>
+                <th className="pl-4 py-3 w-9">
+                  <input type="checkbox" className="size-4 align-middle accent-indigo-500 cursor-pointer"
+                    aria-label="Alle sichtbaren Teilnehmer auswählen" title="Alle sichtbaren Teilnehmer auswählen"
+                    ref={node => { if (node) node.indeterminate = selectedVisible > 0 && selectedVisible < filteredPersons.length; }}
+                    checked={filteredPersons.length > 0 && selectedVisible === filteredPersons.length} disabled={!filteredPersons.length}
+                    onChange={event => toggleSelection(filteredPersons, event.target.checked)} />
+                </th>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Geschlecht</th>
+                <th className="px-4 py-3">Alter</th>
+                <th className="px-4 py-3">Paar-ID</th>
+                <th className="px-4 py-3">Gruppe</th>
+                <th className="px-4 py-3 text-right">Aktionen</th>
               </tr>
-            ) : (
-              filteredPersons.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-800/40 transition">
-                  <td className="px-4 py-3 font-medium text-slate-100 flex items-center gap-2">
-                    <User className="w-4 h-4 text-indigo-400" />
-                    {p.firstname} {p.lastname}
-                  </td>
-                  <td className="px-4 py-3 capitalize">{p.gender}</td>
-                  <td className="px-4 py-3 font-mono">{p.age} Jahre</td>
-                  <td className="px-4 py-3">
-                    {p.partnerId ? (
-                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium">
-                        <Heart className="w-3 h-3 text-rose-400" /> {p.partnerId}
-                      </span>
-                    ) : (
-                      <span className="text-slate-600">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {p.groupId ? (
-                      <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium">
-                        <Users2 className="w-3 h-3 text-indigo-400" /> {p.groupId}
-                      </span>
-                    ) : (
-                      <span className="text-slate-600">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end space-x-2">
-                      <button
-                        onClick={() => handleOpenEditModal(p)}
-                        title="Teilnehmer bearbeiten"
-                        className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-800 rounded-lg transition"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDeletePerson(p.id)}
-                        title="Teilnehmer löschen"
-                        className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {filteredPersons.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    Keine Teilnehmer gefunden.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                filteredPersons.map((p) => (
+                  <tr key={p.id} className={selectedIds.has(p.id) ? 'bg-indigo-500/10' : 'hover:bg-slate-800/40 transition'}>
+                    <td className="pl-4 py-3">
+                      <input type="checkbox" className="size-4 align-middle accent-indigo-500 cursor-pointer"
+                        aria-label={`${p.firstname || ''} ${p.lastname || ''} auswählen`} checked={selectedIds.has(p.id)}
+                        onChange={event => toggleSelection([p], event.target.checked)} />
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-100 flex items-center gap-2">
+                      <User className="w-4 h-4 text-indigo-400" />
+                      {p.firstname} {p.lastname}
+                    </td>
+                    <td className="px-4 py-3 capitalize">{p.gender === 'maennlich' ? 'männlich' : p.gender || '–'}</td>
+                    <td className="px-4 py-3 font-mono">{p.age} Jahre</td>
+                    <td className="px-4 py-3">
+                      {p.partnerId ? (
+                        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium">
+                          <Heart className="w-3 h-3 text-rose-400" /> {p.partnerId}
+                        </span>
+                      ) : (
+                        <span className="text-slate-600">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.groupId ? (
+                        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium">
+                          <Users2 className="w-3 h-3 text-indigo-400" /> {p.groupId}
+                        </span>
+                      ) : (
+                        <span className="text-slate-600">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end space-x-2">
+                        <button
+                          onClick={() => handleOpenEditModal(p)}
+                          title="Teilnehmer bearbeiten"
+                          className="p-1.5 text-slate-400 hover:text-indigo-300 hover:bg-slate-800 rounded-lg transition"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => confirmDelete([p.id], `${p.firstname || ''} ${p.lastname || ''} löschen?`)}
+                          title="Teilnehmer löschen"
+                          className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+      <dialog ref={deleteDialog} aria-labelledby="delete-title" onClose={() => setDeletion(null)}
+        onCancel={event => { if (deleting) event.preventDefault(); }}
+        className="m-auto w-[min(28rem,90vw)] p-6 rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm">
+        <h3 id="delete-title" className="font-bold text-lg break-words">{deletion?.title}</h3>
+        <p className="mt-3 text-sm text-slate-300">
+          Die Einträge werden aus „{project.name}“ entfernt. Das lässt sich nicht rückgängig machen.
+        </p>
+        {deletion?.note && <p className="mt-2 text-sm text-rose-300">{deletion.note}</p>}
+        {project.assignmentResult && (
+          <p className="mt-3 text-sm text-amber-300">Im bisherigen Belegungsplan bleiben die damaligen Teilnehmerdaten bis zur nächsten Berechnung gespeichert.</p>
+        )}
+        <div className="flex flex-wrap justify-end gap-3 mt-6 text-sm font-medium">
+          <button onClick={() => deleteDialog.current?.close()} disabled={deleting}
+            className="rounded-lg px-4 py-2 bg-slate-800 hover:bg-slate-700">Abbrechen</button>
+          <button onClick={handleDelete} disabled={deleting}
+            className="rounded-lg px-4 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-50">
+            {deleting ? 'Lösche …' : 'Endgültig löschen'}
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 };

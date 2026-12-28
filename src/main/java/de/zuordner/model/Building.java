@@ -54,10 +54,7 @@ public class Building {
         this.name = name;
         if (rooms == null) return;
         for (Room room : rooms) {
-            room.setBuildingName(name);
-            for (Bed bed : room.getBeds()) {
-                bed.setBuildingName(name);
-            }
+            room.syncLocation(name);
         }
     }
 

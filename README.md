@@ -1,6 +1,6 @@
 # ZuORDNER – Webanwendung zur automatisierten Zimmer- & Bettenzuordnung
 
-**Version 2.1.0** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
+**Version 2.2.0** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
 
 Eine datengetriebene Anwendung zur optimalen Verteilung von Teilnehmern auf verfügbare Räume und Betten in Jugendherbergen und Unterkünften. Läuft als Webanwendung oder als Windows-Desktop-Programm (Ordner `desktop-app/`).
 
@@ -60,10 +60,10 @@ npm run dev
 > Öffnen Sie im Browser: `http://localhost:5173`.
 
 ### 3. Tests ausführen
-Automatisierte Unit- & Szenario-Tests (39 Tests) ausführen:
+Die automatischen Tests lassen sich mit installiertem Maven im Projektordner starten.
 
 ```powershell
-.\tools\apache-maven-3.9.6\bin\mvn.cmd test
+mvn test
 ```
 
 ### 4. Windows-Desktop-Paket bauen
@@ -72,9 +72,16 @@ Automatisierte Unit- & Szenario-Tests (39 Tests) ausführen:
 ```
 > Baut die Oberfläche, die JAR-Datei `target/zuordner-app.jar` und aktualisiert `desktop-app/ZuORDNER-Desktop` samt ZIP.
 
+### Unter Windows aktualisieren
+
+Oben rechts auf die Versionsnummer klicken, „Nach Updates suchen“ wählen und mit „Jetzt automatisch aktualisieren“ bestätigen. Nach dem Neustart die angezeigte Versionsnummer prüfen.
+
+Bleibt Version 2.0 oder 2.1 nach dem Neustart unverändert, kann die alte App den Download bereits beim Beenden gelöscht haben. In diesem Fall Windows neu starten und **vor dem Öffnen von ZuORDNER** einmal `ZuORDNER aktualisieren.vbs` im bisherigen Programmordner ausführen. Alternativ das [Windows-Paket](https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop.zip) in einen neuen Ordner entpacken und dort `ZuORDNER starten.vbs` öffnen. Die Projekte liegen weiterhin unter `%APPDATA%\ZuORDNER\data`.
+
 ### Neue Version veröffentlichen
 1. Versionsnummer in `pom.xml` (`<version>`) und `desktop-app/version.json` erhöhen.
-2. Desktop-Paket bauen (siehe oben) und alles nach `main` übernehmen – die installierten Desktop-Programme bieten das Update dann automatisch an.
+2. Desktop-Paket bauen. Das Skript aktualisiert die SHA-256-Prüfsumme der fertigen JAR in `desktop-app/version.json`.
+3. JAR, ZIP und Versionsdatei gemeinsam mit dem Quellcode auf `main` veröffentlichen. Die installierten Desktop-Programme prüfen diesen Branch.
 
 ---
 
@@ -88,11 +95,13 @@ Automatisierte Unit- & Szenario-Tests (39 Tests) ausführen:
 | `POST` | `/api/projects/{id}/buildings` | Gebäude hinzufügen |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}` | Gebäude löschen |
 | `POST` | `/api/projects/{id}/buildings/{bId}/rooms` | Raum hinzufügen |
+| `PUT` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}` | Name, Etage und Zimmerart ändern, bestehende Betten behalten |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}` | Raum löschen |
 | `POST` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}/beds` | Einzelnes Bett hinzufügen |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}/beds/{bedId}` | Einzelnes Bett löschen |
 | `POST` | `/api/projects/{id}/persons` | Teilnehmer hinzufügen |
 | `PUT` | `/api/projects/{id}/persons/{pId}` | Teilnehmer ändern |
+| `DELETE` | `/api/projects/{id}/persons` | Ausgewählte Teilnehmer löschen, mit einer nicht leeren JSON-Liste der bestätigten IDs |
 | `POST` | `/api/projects/{id}/rules` | Eigene Regel anlegen (ID vergibt der Server) |
 | `PUT` | `/api/projects/{id}/rules/{ruleId}` | Regel ändern / an- und ausschalten |
 | `PUT` | `/api/projects/{id}/rules/standard/{key}` | Standard-Regel schalten, Body `{"active": true}` (Keys: `GENDER_SEPARATION`, `COUPLES_TOGETHER`, `GROUPS_TOGETHER`, `SENIORS_NO_TOP_BUNK`) |

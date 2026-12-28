@@ -1,6 +1,7 @@
 {
-  "version": "2.1.0",
-  "buildDate": "2026-10-15",
-  "notes": "Neu in 2.1: Gebäude-Vorlage Seminarhaus Neumühle (11 Zimmer, 45 Betten) unter \"Aus Vorlage\". Aus 2.0: Paar-Regel und Geschlechtertrennung lassen sich jetzt unabhängig voneinander schalten, die Optimierung berücksichtigt Paare, Gruppen und Geschlechtertrennung wirklich bei der Verteilung, nicht zugeordnete Personen werden mit Grund angezeigt.",
-  "jarUrl": "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar"
+  "version": "2.2.0",
+  "buildDate": "2026-12-28",
+  "notes": "Neu in 2.2.0 sind der verbesserte Excel-Import, die Mehrfachauswahl, bearbeitbare Zimmer und die Planübersicht. Bleibt nach dem Update die alte Version sichtbar, starte Windows neu und öffne vor ZuORDNER einmal „ZuORDNER aktualisieren.vbs“ im Programmordner.",
+  "jarUrl": "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar",
+  "sha256": "a5ae271f690add2bcbb4691998f5aca09a81dcf84ebc6fc2f12931264ec86e9d"
 }

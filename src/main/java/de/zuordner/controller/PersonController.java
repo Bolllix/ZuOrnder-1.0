@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * ============================================================================
@@ -18,6 +19,7 @@ import java.util.List;
  *   POST   /batch        -> mehrere Teilnehmer auf einmal (siehe ImportController)
  *   PUT    /{personId}   -> Teilnehmer ändern
  *   DELETE /{personId}   -> Teilnehmer löschen
+ *   DELETE /             -> bestätigte Auswahl von Teilnehmer-IDs löschen
  * Fast alle Methoden geben danach das komplette, gespeicherte Projekt zurück,
  * damit das Frontend sofort den neuesten Stand anzeigen kann.
  */
@@ -84,12 +86,20 @@ public class PersonController {
     /** Löscht einen Teilnehmer. */
     @DeleteMapping("/{personId}")
     public ResponseEntity<Project> deletePerson(@PathVariable String projectId, @PathVariable String personId) {
-        return projectRepository.getProjectById(projectId)
-                .map(p -> {
-                    p.getPersons().removeIf(per -> per.getId().equals(personId));
-                    Project saved = projectRepository.saveProject(p);
-                    return ResponseEntity.ok(saved);
-                })
-                .orElse(ResponseEntity.notFound().build());
+        return deletePersons(projectId, Set.of(personId));
+    }
+
+    /** Auch „Alle löschen“ übermittelt explizite IDs. Später hinzugefügte Personen bleiben erhalten. */
+    @DeleteMapping
+    public ResponseEntity<Project> deletePersons(@PathVariable String projectId, @RequestBody Set<String> ids) {
+        if (ids.isEmpty() || ids.stream().anyMatch(id -> id == null || id.isBlank())) {
+            return ResponseEntity.badRequest().build();
+        }
+        Project project = projectRepository.getProjectById(projectId).orElse(null);
+        if (project == null) return ResponseEntity.notFound().build();
+        long matches = project.getPersons().stream().filter(p -> ids.contains(p.getId())).count();
+        if (matches != ids.size()) return ResponseEntity.status(409).build();
+        project.getPersons().removeIf(p -> ids.contains(p.getId()));
+        return ResponseEntity.ok(projectRepository.saveProject(project));
     }
 }

@@ -19,6 +19,7 @@ import java.util.List;
  *   POST   /                                   -> Gebäude anlegen
  *   DELETE /{buildingId}                       -> Gebäude löschen
  *   POST   /{buildingId}/rooms                 -> Raum (mit Betten) anlegen
+ *   PUT    /{buildingId}/rooms/{roomId}        -> Raumdaten ändern, Betten behalten
  *   DELETE /{buildingId}/rooms/{roomId}        -> Raum löschen
  *   POST   /{buildingId}/rooms/{roomId}/beds   -> einzelnes Bett hinzufügen
  *   DELETE /{buildingId}/rooms/{roomId}/beds/{bedId} -> Bett löschen
@@ -76,12 +77,7 @@ public class BuildingController {
                 .map(p -> {
                     for (Building b : p.getBuildings()) {
                         if (b.getId().equals(buildingId)) {
-                            room.setBuildingName(b.getName());
-                            for (Bed bed : room.getBeds()) {
-                                bed.setBuildingName(b.getName());
-                                bed.setRoomName(room.getName());
-                                bed.setFloor(room.getFloor());
-                            }
+                            room.syncLocation(b.getName());
                             b.getRooms().add(room);
                             break;
                         }
@@ -90,6 +86,32 @@ public class BuildingController {
                     return ResponseEntity.ok(saved);
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    public record RoomDetails(String name, Integer floor, boolean girlsRoom, boolean boysRoom) {}
+
+    @PutMapping("/{buildingId}/rooms/{roomId}")
+    public ResponseEntity<Project> updateRoom(@PathVariable String projectId, @PathVariable String buildingId,
+                                               @PathVariable String roomId, @RequestBody RoomDetails change) {
+        if (change.name() == null || change.name().isBlank() || change.floor() == null
+                || (change.girlsRoom() && change.boysRoom())) {
+            return ResponseEntity.badRequest().build();
+        }
+        Project project = projectRepository.getProjectById(projectId).orElse(null);
+        if (project == null) return ResponseEntity.notFound().build();
+        for (Building building : project.getBuildings()) {
+            if (!buildingId.equals(building.getId())) continue;
+            for (Room room : building.getRooms()) {
+                if (!roomId.equals(room.getId())) continue;
+                room.setName(change.name().strip());
+                room.setFloor(change.floor());
+                room.setGirlsRoom(change.girlsRoom());
+                room.setBoysRoom(change.boysRoom());
+                room.syncLocation(building.getName());
+                return ResponseEntity.ok(projectRepository.saveProject(project));
+            }
+        }
+        return ResponseEntity.notFound().build();
     }
 
     /** Raum samt Betten löschen. */
@@ -118,10 +140,7 @@ public class BuildingController {
                         if (b.getId().equals(buildingId)) {
                             for (Room r : b.getRooms()) {
                                 if (r.getId().equals(roomId)) {
-                                    bed.setBuildingName(b.getName());
-                                    bed.setRoomName(r.getName());
-                                    bed.setFloor(r.getFloor());
-                                    r.getBeds().add(bed);
+                                    r.addBed(bed);
                                     break;
                                 }
                             }

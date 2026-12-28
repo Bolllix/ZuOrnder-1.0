@@ -107,50 +107,33 @@ public class BuildingTemplateRepository {
      */
     public List<Map<String, Object>> getAllAvailableBuildingsWithSource() {
         List<Map<String, Object>> result = new ArrayList<>();
-        Set<String> seenNames = new HashSet<>();
 
-        // 0. Fest eingebaute Vorlagen (z.B. Seminarhaus Neumühle) – können nicht gelöscht werden
-        for (Building builtIn : BuiltInBuildings.all()) {
-            Map<String, Object> item = new HashMap<>();
-            item.put("id", builtIn.getId());
-            item.put("name", builtIn.getName());
-            item.put("source", "Mitgelieferte Vorlage");
-            item.put("roomCount", builtIn.getRooms().size());
-            item.put("bedCount", builtIn.getAllBeds().size());
-            item.put("building", builtIn);
-            result.add(item);
+        for (Building building : BuiltInBuildings.all()) {
+            result.add(templateEntry(building, "Mitgelieferte Vorlage", false));
         }
-
-        // 1. Danach explizit gespeicherte Vorlagen
-        for (Building t : templates.values()) {
-            Map<String, Object> item = new HashMap<>();
-            item.put("id", t.getId());
-            item.put("name", t.getName());
-            item.put("source", "Bibliothek / Vorlage");
-            item.put("roomCount", t.getRooms().size());
-            item.put("bedCount", t.getAllBeds().size());
-            item.put("building", t);
-            result.add(item);
-            seenNames.add(t.getName().toLowerCase());
+        for (Building building : templates.values()) {
+            result.add(templateEntry(building, "Bibliothek / Vorlage", true));
         }
-
-        // 2. Gebäude aus allen existierenden Projekten
-        for (Project p : projectRepository.getAllProjects()) {
-            if (p.getBuildings() != null) {
-                for (Building b : p.getBuildings()) {
-                    Map<String, Object> item = new HashMap<>();
-                    item.put("id", b.getId());
-                    item.put("name", b.getName());
-                    item.put("source", "Projekt: " + p.getName());
-                    item.put("roomCount", b.getRooms().size());
-                    item.put("bedCount", b.getAllBeds().size());
-                    item.put("building", b);
-                    result.add(item);
-                }
+        for (Project project : projectRepository.getAllProjects()) {
+            if (project.getBuildings() == null) continue;
+            for (Building building : project.getBuildings()) {
+                result.add(templateEntry(building, "Projekt: " + project.getName(), false));
             }
         }
-
         return result;
+    }
+
+    /** Nur eigene Vorlagen lassen sich direkt ändern. Die übrigen Einträge sind Kopiervorlagen. */
+    private Map<String, Object> templateEntry(Building building, String source, boolean editable) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("id", building.getId());
+        item.put("name", building.getName());
+        item.put("source", source);
+        item.put("editable", editable);
+        item.put("roomCount", building.getRooms().size());
+        item.put("bedCount", building.getAllBeds().size());
+        item.put("building", building);
+        return item;
     }
 
     /** Speichert ein Gebäude als Vorlage (Arbeitsspeicher + Datei). */
@@ -198,9 +181,11 @@ public class BuildingTemplateRepository {
             for (Room r : source.getRooms()) {
                 Room rCopy = new Room(r.getName(), r.getFloor(), r.isGirlsRoom(), copy.getName());
                 rCopy.setBoysRoom(r.isBoysRoom());
+                if (r.getCustomAttributes() != null) rCopy.setCustomAttributes(new HashMap<>(r.getCustomAttributes()));
                 if (r.getBeds() != null) {
                     for (Bed b : r.getBeds()) {
                         Bed bCopy = new Bed(b.getName(), b.getBedType(), rCopy.getName(), rCopy.getFloor(), copy.getName());
+                        if (b.getCustomAttributes() != null) bCopy.setCustomAttributes(new HashMap<>(b.getCustomAttributes()));
                         rCopy.getBeds().add(bCopy);
                     }
                 }

@@ -1,5 +1,5 @@
 ===================================================
- ZuORDNER - Lokale Windows Desktop-Version (2.1)
+ ZuORDNER - Lokale Windows Desktop-Version (2.2)
 ===================================================
 
 0. Voraussetzung:
@@ -17,17 +17,21 @@
 
 3. Einfaches Aktualisieren (Updates):
    Wenn eine neue Version verfügbar ist, kannst du sie auf zwei Wegen laden:
-   a) Direkt in der App: Klicke oben rechts in der Menüleiste auf
-      "Update verfügbar" -> "Jetzt automatisch aktualisieren".
-   b) Im Ordner: Doppelklick auf "ZuORDNER aktualisieren.vbs".
-   Die neue Version wird automatisch geladen, ohne dass du eine
-   neue ZIP-Datei herunterladen oder entpacken musst!
+   a) Klicke in der App oben rechts auf die Versionsnummer oder den
+      gelben Update-Knopf. Wähle bei Bedarf "Nach Updates suchen"
+      und anschließend "Jetzt automatisch aktualisieren".
+   b) Für das separate Update Windows neu starten und vor dem Öffnen
+      der App im Programmordner "ZuORDNER aktualisieren.vbs" doppelt
+      anklicken. Das hilft auch, wenn nach dem Update noch die
+      bisherige Version 2.0 oder 2.1 erscheint.
+   Nach dem Neustart siehst du die installierte Version oben rechts.
 
 4. Dauerhafte Speicherung:
    Alle deine Gebäude, Räume, Teilnehmer und Projekte werden
    dauerhaft und sicher lokal auf deinem Computer gespeichert:
    (unter C:\Users\<DeinName>\AppData\Roaming\ZuORDNER\data\)
-   Auch bei Updates gehen deine Daten niemals verloren.
+   Das Update ersetzt die Programmdatei. Die Projekte bleiben in
+   diesem separaten Ordner.
    Beim ersten Start von Version 2.0 werden alte Projekte automatisch
    umgewandelt. Vorher wird von jedem Projekt eine Sicherheitskopie
    (Dateiendung .json.v1-backup) im selben Ordner angelegt.
@@ -48,6 +52,13 @@
    - Fertige Gebäude-Vorlage "Seminarhaus Neumühle" (11 Zimmer, 45 Betten):
      Reiter "Gebäude & Betten" -> "Aus Vorlage / anderem Projekt"
      -> "Seminarhaus Neumühle" -> "Übernehmen".
+
+8. Neu in Version 2.2:
+   - Beim Excel-Import siehst du die Zeilenzahl und kannst zurückgehen.
+   - Teilnehmer lassen sich einzeln, in Gruppen oder alle auf einmal löschen.
+   - Zimmer lassen sich in Gebäuden und in eigenen Vorlagen bearbeiten.
+   - Vor der Berechnung siehst du Gebäude, Betten und Regeln. Ändert
+     sich etwas, bleibt der letzte Plan als "veraltet" erhalten.
 
 Viel Freude mit ZuORDNER!
 ===================================================

@@ -12,8 +12,23 @@ public class TableData {
     private String sheetName;
     private List<String> headers;
     private List<List<String>> rows;
-    /** Anzahl der eingelesenen Datenzeilen (ohne Überschrift) */
+    /** Alle nicht leeren Datenzeilen, auch bei gekürzter Vorschau. */
     private int totalRows;
+    private final List<Integer> rowNumbers = new ArrayList<>();
+
+    void addDataRow(List<String> values, int rowNumber, int limit) {
+        if (values.stream().allMatch(String::isBlank)) return;
+        totalRows++;
+        if (limit <= 0 || rows.size() < limit) {
+            rows.add(values);
+            rowNumbers.add(rowNumber);
+        }
+    }
+
+    /** Warnungen sollen auch nach Leerzeilen auf die ursprüngliche Zeile verweisen. */
+    int rowNumber(int index) {
+        return index < rowNumbers.size() ? rowNumbers.get(index) : index + 2;
+    }
 
     public TableData() {
         this.headers = new ArrayList<>();
@@ -48,6 +63,7 @@ public class TableData {
     }
 
     public void setRows(List<List<String>> rows) {
+        rowNumbers.clear();
         this.rows = rows;
         this.totalRows = rows != null ? rows.size() : 0;
     }

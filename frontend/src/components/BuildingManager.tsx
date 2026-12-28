@@ -9,9 +9,10 @@
 // dem kompletten, aktualisierten Projekt, das wir mit onProjectUpdate an die
 // Hauptkomponente (App.tsx) weitergeben – so sehen alle Reiter den neuen Stand.
 import React, { useState, useRef } from 'react';
-import type { Project, BedType, Bed, Building } from '../types';
+import type { Project, BedType, Bed, Building, BuildingTemplate } from '../types';
 import { api } from '../services/api';
-import { Building2, Plus, Bed as BedIcon, Trash2, AlertCircle, Bookmark, Check, FolderDown, X, Copy } from 'lucide-react';
+import { Building2, Plus, Bed as BedIcon, Trash2, AlertCircle, Bookmark, Check, FolderDown, X, Copy, Pencil } from 'lucide-react';
+import { RoomEditor } from './RoomEditor';
 
 interface BuildingManagerProps {
   project: Project;
@@ -30,7 +31,10 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
 
   // Zustand für das Vorlagen-Fenster
   const [showTemplateModal, setShowTemplateModal] = useState(false);
-  const [availableTemplates, setAvailableTemplates] = useState<Array<{ id: string; name: string; source: string; roomCount: number; bedCount: number; building: Building }>>([]);
+  const [availableTemplates, setAvailableTemplates] = useState<BuildingTemplate[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<BuildingTemplate | null>(null);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [savedTemplateName, setSavedTemplateName] = useState('');
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [savedTemplateSuccessId, setSavedTemplateSuccessId] = useState<string | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
@@ -85,6 +89,7 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
 
   // --- Vorlagen ---------------------------------------------------------------
   const handleOpenTemplateModal = async () => {
+    setSavedTemplateName('');
     setShowTemplateModal(true);
     setLoadingTemplates(true);
     try {
@@ -107,20 +112,31 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
     }
   };
 
-  const handleImportBuilding = async (item: { id: string; building: Building }) => {
-    setImportingId(item.id);
+  const handleImportBuilding = async (building: Building) => {
+    setImportingId(building.id);
     try {
-      const updated = await api.importBuildingToProject(project.id, item.building);
+      const updated = await api.importBuildingToProject(project.id, building);
       onProjectUpdate(updated);
       setShowTemplateModal(false);
       if (updated.buildings.length > 0) {
         setSelectedBuildingId(updated.buildings[updated.buildings.length - 1].id);
       }
-    } catch {
-      alert('Fehler beim Übernehmen des Gebäudes.');
     } finally {
       setImportingId(null);
     }
+  };
+
+  const saveEditedTemplate = async (building: Building) => {
+    // Mitgelieferte Gebäude und Gebäude anderer Projekte bekommen in der Bibliothek eine eigene ID.
+    const saved = await api.saveBuildingTemplate({
+      ...building, id: editingTemplate?.editable ? building.id : undefined,
+    });
+    const item = {
+      id: saved.id, name: saved.name, source: 'Bibliothek / Vorlage', editable: true, building: saved,
+      roomCount: saved.rooms.length, bedCount: saved.rooms.reduce((n, room) => n + room.beds.length, 0),
+    };
+    setAvailableTemplates(list => [item, ...list.filter(t => t.id !== saved.id || !t.editable)]);
+    setSavedTemplateName(saved.name);
   };
 
   const handleDeleteTemplate = async (templateId: string, e: React.MouseEvent) => {
@@ -128,7 +144,8 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
     if (!confirm('Möchten Sie diese Gebäude-Vorlage wirklich aus der Bibliothek löschen?')) return;
     try {
       await api.deleteBuildingTemplate(templateId);
-      setAvailableTemplates(prev => prev.filter(t => t.id !== templateId));
+      setAvailableTemplates(prev => prev.filter(t => t.id !== templateId || !t.editable));
+      setSavedTemplateName('');
     } catch {
       alert('Fehler beim Löschen der Vorlage.');
     }
@@ -470,13 +487,17 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
                               <span className="text-xs text-slate-500">Etage {room.floor} • {room.beds.length} Betten</span>
                             </div>
 
-                            <button
-                              onClick={() => handleDeleteRoom(selectedBuilding.id, room.id, room.name)}
-                              title="Raum löschen"
-                              className="p-1 text-slate-500 hover:text-rose-400 transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button onClick={() => setEditingRoomId(room.id)} title="Zimmer bearbeiten"
+                                aria-label={`Zimmer bearbeiten – ${room.name}`}
+                                className="p-2 text-indigo-300 hover:bg-indigo-500/10 rounded-lg transition">
+                                <Pencil className="size-4" />
+                              </button>
+                              <button onClick={() => handleDeleteRoom(selectedBuilding.id, room.id, room.name)}
+                                title="Raum löschen" className="p-2 text-slate-500 hover:text-rose-400 transition">
+                                <Trash2 className="size-4" />
+                              </button>
+                            </div>
                           </div>
 
                           {/* Beds in Room */}
@@ -565,10 +586,23 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
         </div>
       )}
 
+      {editingRoomId && selectedBuilding && (
+        <RoomEditor building={selectedBuilding} roomId={editingRoomId}
+          onClose={() => setEditingRoomId(null)}
+          onSave={async building => {
+            const { name, floor, girlsRoom, boysRoom } = building.rooms.find(room => room.id === editingRoomId)!;
+            onProjectUpdate(await api.updateRoom(project.id, building.id, editingRoomId, { name, floor, girlsRoom, boysRoom }));
+          }} />
+      )}
+      {editingTemplate && (
+        <RoomEditor building={editingTemplate.building} copy={!editingTemplate.editable}
+          onClose={() => setEditingTemplate(null)} onSave={saveEditedTemplate} onImport={handleImportBuilding} />
+      )}
+
       {/* Modal: Import Building from Template or Another Project */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel p-6 rounded-2xl border border-indigo-500/40 max-w-2xl w-full space-y-5 shadow-2xl">
+          <div role="dialog" aria-label="Gebäudevorlagen" className="glass-panel p-5 rounded-2xl border border-indigo-500/40 max-w-3xl w-full space-y-4 max-h-[92dvh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
               <div className="flex items-center gap-2">
                 <FolderDown className="w-5 h-5 text-indigo-400" />
@@ -580,8 +614,9 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
             </div>
 
             <p className="text-xs text-slate-400">
-              Wähle ein gespeichertes Gebäude aus. Alle Zimmer und Betten werden 1:1 in dein aktuelles Projekt <b>{project.name}</b> kopiert!
+              Übernimm ein Gebäude mit allen Zimmern und Betten in <b>{project.name}</b> oder passe die Zimmer vorher an.
             </p>
+            {savedTemplateName && <p role="status" className="text-sm text-emerald-300">„{savedTemplateName}“ wurde in der Bibliothek gespeichert.</p>}
 
             {loadingTemplates ? (
               <div className="py-12 text-center text-slate-400 text-xs">
@@ -595,18 +630,18 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              <div key={savedTemplateName} className="space-y-2.5 max-h-[50dvh] overflow-y-auto pr-1">
                 {availableTemplates.map((item, idx) => (
                   <div
                     key={`${item.id}-${idx}`}
-                    className="p-3.5 bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/50 rounded-xl transition flex items-center justify-between group"
+                    className="p-3.5 bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/50 rounded-xl transition grid sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-3"
                   >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-10 h-10 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
+                    <div className="flex items-center space-x-3 break-words">
+                      <div className="w-10 h-10 shrink-0 rounded-lg bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold">
                         <Building2 className="w-5 h-5" />
                       </div>
-                      <div>
-                        <div className="font-semibold text-slate-200 text-sm flex items-center gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-200 text-sm flex flex-wrap items-center gap-2">
                           <span>{item.name}</span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700">
                             {item.source}
@@ -618,8 +653,8 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
                       </div>
                     </div>
 
-                    <div className="flex items-center space-x-2">
-                      {item.source.includes('Bibliothek') && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {item.editable && (
                         <button
                           onClick={(e) => handleDeleteTemplate(item.id, e)}
                           title="Aus Bibliothek löschen"
@@ -629,9 +664,13 @@ export const BuildingManager: React.FC<BuildingManagerProps> = ({ project, onPro
                         </button>
                       )}
 
+                      <button disabled={importingId !== null || !item.roomCount} onClick={() => setEditingTemplate(item)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-indigo-200 text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg disabled:opacity-50">
+                        <Pencil className="size-3.5" /> Zimmer bearbeiten
+                      </button>
                       <button
-                        disabled={importingId === item.id}
-                        onClick={() => handleImportBuilding(item)}
+                        disabled={importingId !== null}
+                        onClick={() => handleImportBuilding(item.building).catch(() => alert('Fehler beim Übernehmen des Gebäudes.'))}
                         className="flex items-center space-x-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg shadow transition disabled:opacity-50"
                       >
                         <Copy className="w-3.5 h-3.5" />

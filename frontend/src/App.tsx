@@ -76,7 +76,7 @@ export const App: React.FC = () => {
 
   /** Wird von allen Bereichen aufgerufen, wenn der Server ein geändertes Projekt zurückgibt. */
   const handleProjectUpdate = (updated: Project) => {
-    setCurrentProject(updated);
+    setCurrentProject((current) => current?.id === updated.id ? updated : current);
     setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   };
 
@@ -118,7 +118,7 @@ export const App: React.FC = () => {
             </button>
           </div>
         ) : (
-          <>
+          <React.Fragment key={currentProject.id}>
             {activeTab === 'buildings' && (
               <BuildingManager project={currentProject} onProjectUpdate={handleProjectUpdate} />
             )}
@@ -138,7 +138,7 @@ export const App: React.FC = () => {
             {activeTab === 'assignment' && (
               <AssignmentDashboard project={currentProject} onProjectUpdate={handleProjectUpdate} />
             )}
-          </>
+          </React.Fragment>
         )}
       </main>
 

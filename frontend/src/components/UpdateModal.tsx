@@ -2,22 +2,21 @@
 // UpdateModal – Fenster "Updates & Version"
 // ============================================================================
 // Zeigt die installierte und die neueste Version. In der Windows-Desktop-
-// Version kann man hier das automatische Update starten. Danach fragt das
-// Fenster alle 0,7 Sekunden den Fortschritt ab; während des Neustarts wird
-// alle 1,5 Sekunden geprüft, ob der Server wieder läuft, und dann die Seite neu geladen.
+// Version lässt sich das Update direkt starten. Erst nach Bestätigung
+// der neu gestarteten Programmversion wird die Oberfläche neu geladen.
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import type { SystemVersionInfo, UpdateStatusInfo } from '../types';
-import { 
-  Sparkles, 
-  DownloadCloud, 
-  CheckCircle2, 
-  AlertTriangle, 
-  RefreshCw, 
-  X, 
-  ShieldCheck, 
-  Laptop, 
-  Globe 
+import {
+  Sparkles,
+  DownloadCloud,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  X,
+  ShieldCheck,
+  Laptop,
+  Globe
 } from 'lucide-react';
 
 interface UpdateModalProps {
@@ -46,57 +45,51 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     }
   }, [initialInfo]);
 
-  // "useEffect" führt Code aus, sobald sich bestimmte Werte ändern (hier: updating/isRestarting).
-  // Solange ein Update läuft, wird regelmäßig der Fortschritt abgefragt.
+  // Während des Austauschs kann die Verbindung ausfallen, bevor der Browser
+  // RESTARTING gesehen hat. Auch dann die Version des neuen Prozesses prüfen.
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | null = null;
-    if (updating && !isRestarting) {
-      interval = setInterval(async () => {
-        try {
-          const status = await api.getUpdateStatus();
-          setUpdateStatus(status);
-
-          if (status.step === 'RESTARTING') {
-            setIsRestarting(true);
-            if (interval) clearInterval(interval);
-            pollServerRestart();
-          } else if (status.step === 'ERROR') {
-            setErrorMsg(status.errorMessage || 'Beim Aktualisieren ist ein Fehler aufgetreten.');
-            setUpdating(false);
-            if (interval) clearInterval(interval);
-          }
-        } catch {
-          // Verbindung kurz weg? Dann startet der Server vermutlich gerade neu – einfach weiter abfragen
-        }
-      }, 700);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
+    if (!updating) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let waitingSince = 0;
+    const fail = (message: string) => {
+      setErrorMsg(message);
+      setIsRestarting(false);
+      setUpdating(false);
     };
-  }, [updating, isRestarting]);
-
-  /** Wartet, bis der neu gestartete Server wieder antwortet, und lädt dann die Seite neu. */
-  const pollServerRestart = () => {
-    let attempts = 0;
-    const pollInterval = setInterval(async () => {
-      attempts++;
+    const poll = async () => {
       try {
-        const res = await api.getVersionInfo();
-        if (res && res.currentVersion) {
-          clearInterval(pollInterval);
-          setTimeout(() => {
+        const status = await api.getUpdateStatus();
+        if (cancelled) return;
+        setUpdateStatus(status);
+        if (status.step === 'ERROR') {
+          fail(status.errorMessage || 'Das Update ist fehlgeschlagen.');
+          return;
+        }
+        if (status.step === 'IDLE') {
+          if (status.currentVersion === info?.currentVersion) {
+            fail('Die bisherige Version läuft wieder. Bitte versuche das Update erneut.');
+          } else {
             window.location.reload();
-          }, 1200);
+          }
+          return;
         }
+        if (status.step === 'RESTARTING') waitingSince ||= Date.now();
+        else waitingSince = 0;
       } catch {
-        // Server startet noch – weiter warten (höchstens 30 Versuche, also ca. 45 Sekunden)
-        if (attempts > 30) {
-          clearInterval(pollInterval);
-          setErrorMsg('Der Server benötigt länger zum Neustarten. Bitte lade die Seite in wenigen Augenblicken manuell neu.');
-        }
+        if (cancelled) return;
+        waitingSince ||= Date.now();
       }
-    }, 1500);
-  };
+      if (waitingSince && Date.now() - waitingSince > 90000) {
+        fail('Der Neustart dauert länger als erwartet. Bitte öffne ZuORDNER erneut und prüfe die Versionsnummer.');
+        return;
+      }
+      setIsRestarting(!!waitingSince);
+      timer = setTimeout(poll, waitingSince ? 1500 : 700);
+    };
+    timer = setTimeout(poll, 700);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [updating, info?.currentVersion]);
 
   const handleManualCheck = async () => {
     setChecking(true);
@@ -113,6 +106,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   };
 
   const handleStartUpdate = async () => {
+    setUpdateStatus(null);
+    setIsRestarting(false);
     setUpdating(true);
     setErrorMsg(null);
     try {
@@ -127,7 +122,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden text-slate-100">
+      <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-lg shadow-2xl max-h-[92dvh] overflow-y-auto text-slate-100">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
           <div className="flex items-center space-x-2.5">
@@ -152,7 +147,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         {/* Content */}
         <div className="p-6 space-y-6">
           {/* Mode & Version Info Banner */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 gap-3">
             <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl p-3.5">
               <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">Installierte Version</span>
               <div className="flex items-center space-x-2 mt-1">
@@ -177,7 +172,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <span className="text-lg font-bold font-mono text-slate-100">
                   {info?.latestVersion || info?.currentVersion ? `v${info?.latestVersion || info?.currentVersion}` : '…'}
                 </span>
-                {info?.updateAvailable ? (
+                {info?.offline ? (
+                  <span className="text-xs text-amber-300">Offline</span>
+                ) : info?.updateAvailable ? (
                   <span className="inline-flex items-center gap-1 text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30 font-medium">
                     Neu verfügbar
                   </span>
@@ -202,15 +199,15 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   {isRestarting ? 'ZuORDNER startet neu...' : 'Update wird heruntergeladen...'}
                 </h4>
                 <p className="text-xs text-slate-400 mt-1">
-                  {isRestarting 
-                    ? 'Der Server wird aktualisiert. Die Seite lädt gleich automatisch neu.' 
+                  {isRestarting
+                    ? 'Der Server wird aktualisiert. Die Seite lädt gleich automatisch neu.'
                     : `Fortschritt: ${updateStatus?.progressPercent || 0}% abgeschlossen`}
                 </p>
               </div>
 
               {/* Progress bar */}
               <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700">
-                <div 
+                <div
                   className="bg-gradient-to-r from-indigo-500 to-emerald-400 h-2.5 rounded-full transition-all duration-300"
                   style={{ width: `${isRestarting ? 100 : (updateStatus?.progressPercent || 10)}%` }}
                 />
@@ -224,7 +221,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ) : (
             <>
               {/* Update Available Box */}
-              {info?.updateAvailable ? (
+              {info?.offline ? (
+                <p className="text-sm text-amber-200">GitHub ist gerade nicht erreichbar. Bitte prüfe die Internetverbindung und suche erneut nach Updates.</p>
+              ) : info?.updateAvailable ? (
                 <div className="bg-gradient-to-br from-indigo-900/40 via-purple-900/20 to-slate-900 border border-indigo-500/40 rounded-xl p-4 space-y-3">
                   <div className="flex items-start gap-3">
                     <div className="p-2 bg-indigo-600/30 rounded-lg text-indigo-300 shrink-0">
@@ -244,7 +243,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
                   <div className="flex items-center gap-2 text-[11px] text-slate-300 pt-2 border-t border-indigo-500/20">
                     <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Deine gespeicherten Gebäude, Betten und Teilnehmer bleiben zu 100% erhalten.</span>
+                    <span>Nur die Programmdatei wird ersetzt. Deine Projekte liegen in einem separaten Ordner.</span>
                   </div>
                 </div>
               ) : (
@@ -256,8 +255,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   <div>
                     <h4 className="font-semibold text-slate-100 text-sm">ZuORDNER ist auf dem neuesten Stand</h4>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      {info?.isDesktop 
-                        ? 'Du nutzt bereits die aktuellste Version der Windows Desktop-App.' 
+                      {info?.isDesktop
+                        ? 'Du nutzt bereits die aktuellste Version der Windows Desktop-App.'
                         : 'Die Webversion wird bei jedem Server-Deployment automatisch aktualisiert.'}
                     </p>
                   </div>
@@ -280,7 +279,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
         {/* Footer Actions */}
         {!updating && (
-          <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
+          <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/50 flex flex-wrap gap-3 items-center justify-between">
             <button
               onClick={handleManualCheck}
               disabled={checking}
@@ -293,6 +292,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             {info?.updateAvailable && info?.isDesktop && info?.isJarRunning && (
               <button
                 onClick={handleStartUpdate}
+                disabled={checking}
                 className="flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition transform hover:scale-[1.02] active:scale-[0.98]"
               >
                 <DownloadCloud className="w-4 h-4" />

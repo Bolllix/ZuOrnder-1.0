@@ -48,6 +48,18 @@ export interface Building {
   rooms: Room[];
 }
 
+export interface BuildingTemplate {
+  id: string;
+  name: string;
+  source: string;
+  editable: boolean;
+  roomCount: number;
+  bedCount: number;
+  building: Building;
+}
+
+export type RoomDetails = Pick<Room, 'name' | 'floor' | 'girlsRoom' | 'boysRoom'>;
+
 /** Ein Teilnehmer */
 export interface Person {
   id: string;
@@ -143,6 +155,9 @@ export interface AssignmentPair {
 
 /** Das Ergebnis einer Belegungs-Berechnung */
 export interface AssignmentResult {
+  inputs?: AssignmentInputs;
+  calculatedAt?: string;
+  outdated?: boolean;
   assignments: AssignmentPair[];
   unassignedPersonIds: string[];
   /** Grund pro Person ohne Bett (Person-ID -> Text) – ab Version 2.0 */
@@ -153,14 +168,17 @@ export interface AssignmentResult {
   executionTimeMs: number;
 }
 
-/** Ein komplettes Projekt */
-export interface Project {
-  id: string;
-  name: string;
-  description: string;
+/** Teilnehmer, Gebäude und Regeln des Projekts oder des letzten Plans. */
+export interface AssignmentInputs {
   buildings: Building[];
   persons: Person[];
   rules: DynamicRule[];
+}
+
+export interface Project extends AssignmentInputs {
+  id: string;
+  name: string;
+  description: string;
   assignmentResult?: AssignmentResult;
   createdAt?: string;
   updatedAt?: string;
@@ -197,6 +215,7 @@ export interface SystemVersionInfo {
 
 /** Fortschritt eines laufenden Updates (/api/system/update-status) */
 export interface UpdateStatusInfo {
+  currentVersion: string;
   inProgress: boolean;
   progressPercent: number;
   step: 'IDLE' | 'DOWNLOADING' | 'RESTARTING' | 'ERROR' | 'COMPLETE';

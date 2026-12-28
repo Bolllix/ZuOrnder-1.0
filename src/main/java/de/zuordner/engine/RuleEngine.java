@@ -409,19 +409,9 @@ public class RuleEngine {
      * "weiblich", "w", "f", "Frau", "Mädchen", "female".
      */
     public static Gender genderOf(Person person) {
-        if (person == null || person.getGender() == null) return Gender.OTHER;
-        String g = person.getGender().trim().toLowerCase(Locale.GERMAN);
-        if (g.isEmpty()) return Gender.OTHER;
-
-        // Weiblich zuerst prüfen: "mädchen" beginnt sonst mit "m" wie "männlich"
-        // und "female" enthält "male"!
-        if (g.startsWith("mäd") || g.startsWith("maed") || g.startsWith("w") || g.startsWith("f")
-                || g.contains("weiblich") || g.contains("female")) {
-            return Gender.FEMALE;
-        }
-        if (g.startsWith("m") || g.startsWith("j") || g.contains("männlich") || g.contains("maennlich")) {
-            return Gender.MALE;
-        }
+        String gender = person == null ? null : Person.canonicalGender(person.getGender());
+        if ("weiblich".equals(gender)) return Gender.FEMALE;
+        if ("maennlich".equals(gender)) return Gender.MALE;
         return Gender.OTHER;
     }
 

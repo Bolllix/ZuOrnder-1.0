@@ -13,8 +13,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.jar.JarFile;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,10 +40,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *                                      Ist die Version dort höher, gibt es ein Update.
  * 2. POST /api/system/update        -> Startet im Hintergrund den Download der neuen JAR.
  * 3. GET  /api/system/update-status -> Das Frontend fragt regelmäßig den Fortschritt ab.
- * 4. Nach dem Download schreibt das Programm ein kleines Windows-Skript (.bat),
- *    beendet sich selbst, das Skript ersetzt die alte JAR durch die neue und
- *    startet ZuORDNER neu. (Eine laufende JAR kann sich nicht selbst überschreiben,
- *    deshalb der Umweg über das Skript.)
+ * 4. Nach Prüfung des Downloads wartet der unabhängige DesktopInstaller
+ *    auf das Ende der laufenden Java-VM, ersetzt die JAR und startet sie neu.
  */
 @RestController
 @RequestMapping("/api/system")
@@ -143,47 +145,40 @@ public class SystemController {
         File runningJar = getRunningJarFile();
         resp.put("isJarRunning", runningJar != null);
 
-        // version.json von GitHub laden. Der Zusatz "?t=<Zeit>" verhindert,
-        // dass eine alte, zwischengespeicherte (gecachte) Datei geliefert wird.
         try {
-            String urlWithCacheBuster = REMOTE_VERSION_URL + "?t=" + System.currentTimeMillis();
-            HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create(urlWithCacheBuster))
-                    .timeout(Duration.ofSeconds(3))
-                    .GET()
-                    .build();
-
-            HttpResponse<String> httpResp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-            if (httpResp.statusCode() == 200) {
-                JsonNode root = objectMapper.readTree(httpResp.body());
-                String remoteVersion = root.path("version").asText(currentVersion);
-                String notes = root.path("notes").asText("");
-                String releaseDate = root.path("buildDate").asText("");
-                String jarUrl = root.path("jarUrl").asText(DEFAULT_JAR_URL);
-
-                resp.put("latestVersion", remoteVersion);
-                resp.put("releaseNotes", notes);
-                resp.put("releaseDate", releaseDate);
-                resp.put("downloadUrl", jarUrl);
-                resp.put("updateAvailable", isNewerVersion(remoteVersion, currentVersion));
-            } else {
-                resp.put("latestVersion", currentVersion);
-                resp.put("updateAvailable", false);
-            }
+            JsonNode root = fetchRelease();
+            String remoteVersion = root.path("version").asText();
+            resp.put("latestVersion", remoteVersion);
+            resp.put("releaseNotes", root.path("notes").asText(""));
+            resp.put("releaseDate", root.path("buildDate").asText(""));
+            resp.put("downloadUrl", DEFAULT_JAR_URL);
+            resp.put("updateAvailable", isNewerVersion(remoteVersion, currentVersion));
         } catch (Exception e) {
-            // Kein Internet oder GitHub nicht erreichbar -> kein Update anbieten
             resp.put("latestVersion", currentVersion);
             resp.put("updateAvailable", false);
             resp.put("offline", true);
         }
-
         return ResponseEntity.ok(resp);
+    }
+
+    private JsonNode fetchRelease() throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(REMOTE_VERSION_URL + "?t=" + System.currentTimeMillis()))
+                .timeout(Duration.ofSeconds(10)).GET().build();
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) throw new IOException("Die Versionsdatei ist nicht erreichbar.");
+        JsonNode release = objectMapper.readTree(response.body());
+        if (release == null || !release.path("version").asText().matches("[0-9]+[.][0-9]+[.][0-9]+")) {
+            throw new IOException("Die Versionsdatei ist ungültig.");
+        }
+        return release;
     }
 
     /** GET /api/system/update-status – Fortschritt des laufenden Updates (0–100 %). */
     @GetMapping("/update-status")
     public ResponseEntity<Map<String, Object>> getUpdateStatus() {
         Map<String, Object> resp = new HashMap<>();
+        resp.put("currentVersion", currentVersion);
         resp.put("inProgress", updateInProgress.get());
         resp.put("progressPercent", updateProgress.get());
         resp.put("step", updateStep);
@@ -213,7 +208,7 @@ public class SystemController {
             ));
         }
 
-        if (updateInProgress.get()) {
+        if (!updateInProgress.compareAndSet(false, true)) {
             return ResponseEntity.ok(Map.of(
                     "status", "already_running",
                     "step", updateStep,
@@ -221,7 +216,6 @@ public class SystemController {
             ));
         }
 
-        updateInProgress.set(true);
         updateProgress.set(0);
         updateStep = "DOWNLOADING";
         updateErrorMessage = null;
@@ -243,99 +237,68 @@ public class SystemController {
         ));
     }
 
-    /**
-     * Lädt die neue JAR in eine temporäre Datei, prüft sie grob, schreibt ein
-     * Austausch-Skript und beendet danach das laufende Programm.
-     */
     private void executeDownloadAndRestart(File runningJar) throws Exception {
-        File tempJar = File.createTempFile("zuordner_update_", ".jar");
-        tempJar.deleteOnExit();
-
-        HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(DEFAULT_JAR_URL))
-                .timeout(Duration.ofMinutes(3))
-                .GET()
-                .build();
-
-        HttpResponse<InputStream> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofInputStream());
-        if (resp.statusCode() != 200) {
-            throw new IOException("Download fehlgeschlagen mit HTTP-Status " + resp.statusCode());
+        JsonNode release = fetchRelease();
+        String version = release.path("version").asText();
+        if (!isNewerVersion(version, currentVersion)) {
+            throw new IOException("Es ist keine neuere Version verfügbar.");
         }
 
-        // Gesamtgröße (falls der Server sie mitteilt) – für die Prozentanzeige
-        long contentLength = resp.headers().firstValueAsLong("Content-Length").orElse(-1L);
-
-        // Datei in 64-KB-Häppchen herunterladen und dabei den Fortschritt mitzählen
-        try (InputStream in = resp.body();
-             OutputStream out = new BufferedOutputStream(new FileOutputStream(tempJar))) {
-            byte[] buffer = new byte[65536];
-            long totalRead = 0;
-            int n;
-            while ((n = in.read(buffer)) != -1) {
-                out.write(buffer, 0, n);
-                totalRead += n;
-                if (contentLength > 0) {
-                    int pct = (int) Math.min(99, (totalRead * 100) / contentLength);
-                    updateProgress.set(pct);
-                }
-            }
-        }
-
-        // Plausibilitätsprüfung: Eine echte ZuORDNER-JAR ist deutlich größer als 10 MB.
-        // Ist sie kleiner, wurde vermutlich eine Fehlerseite statt der Datei geladen.
-        if (tempJar.length() < 10_000_000) {
-            throw new IOException("Die heruntergeladene Datei ist unvollständig (" + tempJar.length() + " Bytes).");
+        // Gleiches Laufwerk für den atomaren Austausch. Der Helfer benötigt die
+        // Datei noch NACH unserem Beenden, daher hier kein deleteOnExit().
+        Path target = runningJar.toPath();
+        Path download = Files.createTempFile(target.getParent(), "zuordner-", ".download");
+        try {
+            downloadRelease(download, version, release.path("sha256").asText());
+            DesktopInstaller.launch(target, download);
+        } catch (Exception e) {
+            Files.deleteIfExists(download);
+            throw e;
         }
 
         updateProgress.set(100);
         updateStep = "RESTARTING";
+        try {
+            Thread.sleep(1500);
+        } finally {
+            System.exit(0);
+        }
+    }
 
-        // Austausch-Skript im Temp-Ordner anlegen
-        File updaterBat = File.createTempFile("zuordner_apply_update_", ".bat");
-        // Programmordner = Ordner über "programm\" (dort liegt "ZuORDNER starten.vbs")
-        File appDir = runningJar.getParentFile() != null ? runningJar.getParentFile().getParentFile() : null;
+    private void downloadRelease(Path download, String version, String checksum) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(DEFAULT_JAR_URL + "?v=" + version))
+                .timeout(Duration.ofMinutes(3)).GET().build();
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new DigestInputStream(response.body(), digest);
+             OutputStream out = new BufferedOutputStream(Files.newOutputStream(download))) {
+            if (response.statusCode() != 200) throw new IOException("Download fehlgeschlagen (HTTP " + response.statusCode() + ").");
+            long length = response.headers().firstValueAsLong("Content-Length").orElse(-1);
+            byte[] buffer = new byte[65536];
+            long total = 0;
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                out.write(buffer, 0, n);
+                total += n;
+                if (length > 0) updateProgress.set((int) Math.min(99, total * 100 / length));
+            }
+        }
+        validateDownload(download, version, checksum, HexFormat.of().formatHex(digest.digest()));
+    }
 
-        String appDirPath = (appDir != null) ? appDir.getAbsolutePath() : "";
-
-        // Inhalt des Skripts: 3 Sekunden warten (bis dieses Programm beendet ist),
-        // dann die JAR kopieren (bis zu 8 Wiederholungen, falls Windows die Datei
-        // noch sperrt), temporäre Datei löschen, ZuORDNER neu starten, sich selbst löschen.
-        StringBuilder bat = new StringBuilder();
-        bat.append("@echo off\r\n");
-        bat.append("chcp 65001 >nul\r\n");
-        bat.append("set TARGET_JAR=").append(runningJar.getAbsolutePath()).append("\r\n");
-        bat.append("set TEMP_JAR=").append(tempJar.getAbsolutePath()).append("\r\n");
-        bat.append("set APP_DIR=").append(appDirPath).append("\r\n");
-        bat.append("timeout /t 3 /nobreak >nul\r\n");
-        bat.append("set RETRY=0\r\n");
-        bat.append(":COPY_LOOP\r\n");
-        bat.append("copy /Y \"%TEMP_JAR%\" \"%TARGET_JAR%\" >nul 2>&1\r\n");
-        bat.append("if errorlevel 1 (\r\n");
-        bat.append("    set /a RETRY+=1\r\n");
-        bat.append("    if %RETRY% leq 8 (\r\n");
-        bat.append("        timeout /t 1 /nobreak >nul\r\n");
-        bat.append("        goto COPY_LOOP\r\n");
-        bat.append("    )\r\n");
-        bat.append(")\r\n");
-        bat.append("del /Q \"%TEMP_JAR%\" >nul 2>&1\r\n");
-        bat.append("if exist \"%APP_DIR%\\ZuORDNER starten.vbs\" (\r\n");
-        bat.append("    cd /d \"%APP_DIR%\"\r\n");
-        bat.append("    start \"\" wscript.exe \"%APP_DIR%\\ZuORDNER starten.vbs\"\r\n");
-        bat.append(") else (\r\n");
-        bat.append("    start \"\" /b java -jar \"%TARGET_JAR%\"\r\n");
-        bat.append(")\r\n");
-        bat.append("del /Q \"%~f0\" >nul 2>&1\r\n");
-        bat.append("exit\r\n");
-
-        Files.writeString(updaterBat.toPath(), bat.toString(), StandardCharsets.UTF_8);
-
-        // Skript als eigenständigen Prozess starten (läuft weiter, wenn wir uns beenden)
-        ProcessBuilder pb = new ProcessBuilder("cmd.exe", "/c", "start", "/b", updaterBat.getAbsolutePath());
-        pb.start();
-
-        // Kurz warten, damit der Browser die letzte Statusmeldung noch abholen kann
-        Thread.sleep(800);
-        System.exit(0);
+    static void validateDownload(Path download, String version, String checksum, String actual) throws IOException {
+        if (checksum.isBlank() || !checksum.equalsIgnoreCase(actual)) {
+            throw new IOException("Die Prüfsumme stimmt nicht mit der veröffentlichten Version überein. Bitte später erneut versuchen.");
+        }
+        try (JarFile jar = new JarFile(download.toFile())) {
+            var manifest = jar.getManifest();
+            if (manifest == null || !version.equals(manifest.getMainAttributes().getValue("Implementation-Version"))
+                    || !ZuordnerApplication.class.getName().equals(manifest.getMainAttributes().getValue("Start-Class"))
+                    || jar.getEntry("BOOT-INF/classes/static/index.html") == null) {
+                throw new IOException("Die Programmdatei passt nicht zu Version " + version + ".");
+            }
+        }
     }
 
     /**

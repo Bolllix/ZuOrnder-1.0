@@ -109,6 +109,7 @@ public class ProjectRepository {
                                     backupBeforeMigration(f);
                                     saveProjectToDisk(project);
                                 }
+                                updateAssignmentStatus(project);
                                 projects.put(project.getId(), project);
                             }
                         } catch (Exception e) {
@@ -153,9 +154,31 @@ public class ProjectRepository {
         if (project.getId() == null || project.getId().trim().isEmpty()) {
             project.setId(UUID.randomUUID().toString());
         }
+        updateAssignmentStatus(project);
         projects.put(project.getId(), project);
         saveProjectToDisk(project);
         return project;
+    }
+
+    /** Auch verschachtelte Räume, Betten und Bedingungen dürfen sich im alten Plan nicht mitändern. */
+    public AssignmentResult.Inputs copyInputs(Project project) {
+        return objectMapper.convertValue(inputsOf(project), AssignmentResult.Inputs.class);
+    }
+
+    private AssignmentResult.Inputs inputsOf(Project project) {
+        return new AssignmentResult.Inputs(project.getPersons(), project.getBuildings(), project.getRules());
+    }
+
+    private void updateAssignmentStatus(Project project) {
+        AssignmentResult result = project.getAssignmentResult();
+        if (result == null) return;
+        if (result.getInputs() == null) {
+            // Bei älteren Projektdateien kennen wir nur den Stand beim ersten Laden.
+            result.setInputs(copyInputs(project));
+            return;
+        }
+        // Wird eine Änderung rückgängig gemacht, passt der Plan wieder.
+        result.setOutdated(!objectMapper.valueToTree(result.getInputs()).equals(objectMapper.valueToTree(inputsOf(project))));
     }
 
     /** Löscht ein Projekt samt Datei. Gibt false zurück, wenn es das Projekt nicht gab. */

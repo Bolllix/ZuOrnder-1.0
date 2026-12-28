@@ -7,7 +7,6 @@ import com.opencsv.CSVReaderBuilder;
 import org.apache.poi.ss.usermodel.*;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
@@ -51,9 +50,10 @@ public class ExcelCsvImporter {
      * Liest eine Tabelle ein.
      *
      * @param headerRowIndex  in welcher Zeile die Überschriften stehen (0 = erste Zeile)
-     * @param maxPreviewRows  höchstens so viele Datenzeilen lesen (0 = ALLE Zeilen)
+     * @param maxPreviewRows  höchstens so viele Datenzeilen zurückgeben (0 = ALLE Zeilen)
      */
     public TableData readTablePreview(InputStream inputStream, String filename, String sheetName, int headerRowIndex, int maxPreviewRows) throws Exception {
+        if (headerRowIndex < 0) throw new IllegalArgumentException("Ungültige Kopfzeile");
         if (filename != null && filename.toLowerCase().endsWith(".csv")) {
             return readCsvTable(inputStream, headerRowIndex, maxPreviewRows);
         } else {
@@ -77,65 +77,38 @@ public class ExcelCsvImporter {
 
         // Unsichtbare "Byte Order Mark" (BOM) am Dateianfang entfernen – Excel schreibt sie
         // oft in CSV-Dateien, sonst hieße die erste Spalte z.B. "\uFEFFVorname".
-        content = content.replace("\uFEFF", "").replace("\u00EF\u00BB\u00BF", "").replace("ï»¿", "");
+        content = content.replace("\uFEFF", "").replace("\u00EF\u00BB\u00BF", "");
 
         // Trennzeichen erkennen (deutsches Excel nutzt ";" statt ",")
-        char delimiter = detectCsvDelimiter(content);
-
+        char delimiter = detectCsvDelimiter(content, headerRowIndex);
         CSVParser parser = new CSVParserBuilder().withSeparator(delimiter).build();
-        List<String> headers = new ArrayList<>();
-        List<List<String>> rows = new ArrayList<>();
-
+        TableData table = new TableData();
+        table.setSheetName("CSV Data");
         try (CSVReader reader = new CSVReaderBuilder(new StringReader(content)).withCSVParser(parser).build()) {
-            List<String[]> allLines = reader.readAll();
-            if (allLines.isEmpty()) {
-                return new TableData("CSV Data", headers, rows);
-            }
-
-            int lineCount = 0;
-            for (int i = 0; i < allLines.size(); i++) {
-                String[] line = allLines.get(i);
-                if (i == headerRowIndex) {
+            int index = 0;
+            String[] line;
+            while ((line = reader.readNext()) != null) {
+                if (index == headerRowIndex) {
                     for (int c = 0; c < line.length; c++) {
-                        String rawVal = line[c] != null ? line[c].replace("\uFEFF", "").replace("\u00EF\u00BB\u00BF", "").replace("ï»¿", "").trim() : "";
-                        String colName = !rawVal.isEmpty() ? rawVal : "Spalte " + (c + 1);
-                        headers.add(colName);
+                        table.getHeaders().add(columnName(line[c], c));
                     }
-                } else if (i > headerRowIndex) {
-                    if (maxPreviewRows > 0 && lineCount >= maxPreviewRows) {
-                        break;
-                    }
-                    // Komplett leere Zeilen überspringen
-                    boolean hasContent = false;
-                    List<String> rowVals = new ArrayList<>();
-                    for (String val : line) {
-                        if (val != null && !val.trim().isEmpty()) {
-                            hasContent = true;
-                        }
-                        rowVals.add(val != null ? val.trim() : "");
-                    }
-                    if (hasContent) {
-                        rows.add(rowVals);
-                        lineCount++;
-                    }
+                } else if (index > headerRowIndex) {
+                    List<String> values = Arrays.stream(line).map(String::strip).toList();
+                    table.addDataRow(values, index + 1, maxPreviewRows);
                 }
+                index++;
             }
         }
-
-        return new TableData("CSV Data", headers, rows);
+        return table;
     }
 
-    /**
-     * Zählt in der ersten Zeile, welches Trennzeichen am häufigsten vorkommt
-     * (; , Tab oder |) und nimmt dieses. Standard ist das Komma.
-     */
-    private char detectCsvDelimiter(String content) {
-        if (content == null || content.isEmpty()) return ',';
+    private String columnName(String value, int index) {
+        return value.isBlank() ? "Spalte " + (index + 1) : value.strip();
+    }
 
-        String[] lines = content.split("\r?\n");
-        if (lines.length == 0) return ',';
-
-        String firstLine = lines[0];
+    /** Bei einer Titelzeile vor den Überschriften zählt die gewählte Kopfzeile. */
+    private char detectCsvDelimiter(String content, int headerRowIndex) {
+        String firstLine = content.lines().skip(headerRowIndex).findFirst().orElse("");
         long semicolons = firstLine.chars().filter(ch -> ch == ';').count();
         long commas = firstLine.chars().filter(ch -> ch == ',').count();
         long tabs = firstLine.chars().filter(ch -> ch == '\t').count();
@@ -155,64 +128,30 @@ public class ExcelCsvImporter {
 
     /** Liest ein Tabellenblatt einer Excel-Datei (.xlsx oder .xls). */
     private TableData readExcelTable(InputStream inputStream, String sheetName, int headerRowIndex, int maxPreviewRows) throws Exception {
-        List<String> headers = new ArrayList<>();
-        List<List<String>> rows = new ArrayList<>();
-
+        TableData table = new TableData();
+        DataFormatter formatter = new DataFormatter();
         try (Workbook workbook = WorkbookFactory.create(inputStream)) {
-            Sheet sheet = (sheetName != null && !sheetName.isEmpty()) ? workbook.getSheet(sheetName) : workbook.getSheetAt(0);
-            if (sheet == null) {
-                sheet = workbook.getSheetAt(0);
-            }
+            Sheet sheet = sheetName == null ? null : workbook.getSheet(sheetName);
+            if (sheet == null) sheet = workbook.getSheetAt(0);
+            table.setSheetName(sheet.getSheetName());
 
             Row headerRow = sheet.getRow(headerRowIndex);
             if (headerRow != null) {
                 for (int c = 0; c < headerRow.getLastCellNum(); c++) {
-                    Cell cell = headerRow.getCell(c);
-                    String val = getCellValueAsString(cell);
-                    String colName = (val != null && !val.trim().isEmpty()) ? val.trim() : "Spalte " + (c + 1);
-                    headers.add(colName);
+                    table.getHeaders().add(columnName(formatter.formatCellValue(headerRow.getCell(c)), c));
                 }
             }
 
-            int rowCounter = 0;
-            for (int r = headerRowIndex + 1; r <= sheet.getLastRowNum(); r++) {
-                Row row = sheet.getRow(r);
-                if (row == null) continue;
-
-                if (maxPreviewRows > 0 && rowCounter >= maxPreviewRows) {
-                    break;
+            for (Row row : sheet) {
+                if (row.getRowNum() <= headerRowIndex) continue;
+                int columns = table.getHeaders().isEmpty() ? row.getLastCellNum() : table.getHeaders().size();
+                List<String> values = new ArrayList<>();
+                for (int c = 0; c < columns; c++) {
+                    values.add(formatter.formatCellValue(row.getCell(c)).strip());
                 }
-
-                List<String> rowVals = new ArrayList<>();
-                boolean hasContent = false;
-
-                int colCount = headers.size() > 0 ? headers.size() : row.getLastCellNum();
-                for (int c = 0; c < colCount; c++) {
-                    Cell cell = row.getCell(c);
-                    String val = getCellValueAsString(cell);
-                    if (val != null && !val.trim().isEmpty()) {
-                        hasContent = true;
-                    }
-                    rowVals.add(val != null ? val.trim() : "");
-                }
-
-                if (hasContent) {
-                    rows.add(rowVals);
-                    rowCounter++;
-                }
+                table.addDataRow(values, row.getRowNum() + 1, maxPreviewRows);
             }
         }
-
-        return new TableData(sheetName != null ? sheetName : "Sheet1", headers, rows);
-    }
-
-    /**
-     * Gibt den Zellinhalt so als Text zurück, wie Excel ihn anzeigt
-     * (z.B. Zahlen ohne ".0", Datumswerte als Datum).
-     */
-    private String getCellValueAsString(Cell cell) {
-        if (cell == null) return "";
-        DataFormatter formatter = new DataFormatter();
-        return formatter.formatCellValue(cell);
+        return table;
     }
 }

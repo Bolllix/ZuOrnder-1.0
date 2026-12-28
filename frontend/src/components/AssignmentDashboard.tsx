@@ -9,7 +9,8 @@
 import React, { useState } from 'react';
 import type { Project, Person, AssignmentResult, AssignmentPair } from '../types';
 import { api } from '../services/api';
-import { Sparkles, Bed as BedIcon, Info, RefreshCw, Download, UserX } from 'lucide-react';
+import { Sparkles, Bed as BedIcon, Info, RefreshCw, Download, UserX, TriangleAlert } from 'lucide-react';
+import { CalculationOverview } from './CalculationOverview';
 
 interface AssignmentDashboardProps {
   project: Project;
@@ -42,7 +43,7 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
   const handleExportExcel = async () => {
     setIsExporting(true);
     try {
-      await api.exportExcel(project.id, project.name);
+      await api.exportExcel(project.id, project.name, project.assignmentResult?.outdated);
     } catch {
       alert('Fehler beim Exportieren der Excel-Datei.');
     } finally {
@@ -51,12 +52,13 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
   };
 
   const result: AssignmentResult | undefined = project.assignmentResult;
+  const plan = result?.inputs ?? project;
+  const date = result?.calculatedAt && new Date(result.calculatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
-  // Personen ohne Bett (mit Namen statt nur IDs), für die Liste unten.
-  // Personen, die inzwischen gelöscht wurden, werden übersprungen.
+  // Auch nach einer Änderung gehören Personen, Räume und Kennzahlen zum selben Planstand.
   const unassignedPersons: Array<{ person: Person; reason?: string }> = [];
   for (const id of result?.unassignedPersonIds ?? []) {
-    const person = project.persons.find((p) => p.id === id);
+    const person = plan.persons.find((p) => p.id === id);
     if (person) {
       unassignedPersons.push({ person, reason: result?.unassignedReasons?.[id] });
     }
@@ -65,36 +67,63 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
   return (
     <div className="space-y-6">
       {/* Kopfbereich mit den Aktions-Knöpfen */}
-      <div className="glass-panel p-6 rounded-2xl border border-indigo-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            <Sparkles className="w-7 h-7 text-indigo-400" /> Zimmer- & Bettenbelegungsplan
+            <Sparkles className="w-7 h-7 text-indigo-400" /> Belegungsoptimierung
           </h2>
           <p className="text-slate-400 text-sm mt-1">
-            Optimale Zuordnung: Ungarischer Algorithmus als Start, danach Verbesserung unter Berücksichtigung von Paaren, Gruppen und Geschlechtertrennung.
+            {project.name}
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={handleExportExcel}
-            disabled={isExporting}
-            className="flex items-center space-x-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-500/20 transition transform active:scale-95 disabled:opacity-50"
+            disabled={isExporting || isCalculating}
+            className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 font-medium text-sm rounded-lg transition disabled:opacity-50"
           >
             <Download className={`w-5 h-5 ${isExporting ? 'animate-bounce' : ''}`} />
-            <span>{isExporting ? 'Erstelle Excel...' : 'Excel-Export (.xlsx)'}</span>
+            <span>{isExporting ? 'Erstelle Excel …' : result?.outdated ? 'Alten Plan exportieren' : 'Excel-Export (.xlsx)'}</span>
           </button>
 
           <button
             onClick={handleRunOptimization}
-            disabled={isCalculating}
-            className="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-500/30 transition transform active:scale-95 disabled:opacity-50"
+            disabled={isCalculating || isExporting}
+            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-lg shadow-lg shadow-indigo-500/20 transition disabled:opacity-50"
           >
             <RefreshCw className={`w-5 h-5 ${isCalculating ? 'animate-spin' : ''}`} />
-            <span>{isCalculating ? 'Berechne optimalen Score...' : 'Belegung berechnen'}</span>
+            <span>{isCalculating ? 'Berechne Belegung …' : result ? 'Belegung neu berechnen' : 'Belegung berechnen'}</span>
           </button>
         </div>
       </div>
+
+      <section className="glass-panel p-5 sm:p-6 rounded-2xl border border-indigo-500/30">
+        <h3 className="text-base font-semibold mb-4 pb-3 border-b border-slate-700/80">
+          {result?.outdated ? 'Grundlage der nächsten Berechnung' : 'Grundlage der Berechnung'}
+        </h3>
+        <CalculationOverview inputs={project} />
+      </section>
+
+      {result?.outdated ? (
+        <section role="status" className="p-5 rounded-xl border border-amber-400/40 bg-amber-400/5 text-sm">
+          <h3 className="font-semibold text-amber-300 flex items-center gap-2">
+            <TriangleAlert className="size-5" /> Belegungsplan veraltet{date && ` · Stand vom ${date} Uhr`}
+          </h3>
+          <p className="mt-2 text-slate-300">
+            Das Projekt wurde geändert. Der Plan unten und sein Excel-Export zeigen den bisherigen Stand.
+            Eine neue Berechnung ersetzt diesen Plan.
+          </p>
+          {result.inputs && (
+            <details className="mt-3">
+              <summary className="text-amber-200 cursor-pointer">Grundlage des alten Plans anzeigen</summary>
+              <div className="mt-4"><CalculationOverview inputs={plan} /></div>
+            </details>
+          )}
+        </section>
+      ) : result && (
+        <h3 className="text-lg font-semibold">Belegungsplan{date && <span className="ml-3 text-xs text-slate-400 font-normal">Berechnet am {date} Uhr</span>}</h3>
+      )}
 
       {/* Kennzahlen */}
       {result && (
@@ -109,12 +138,12 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
           <div className="glass-panel p-4 rounded-xl border border-slate-700">
             <div className="text-xs text-slate-400 font-medium">Zugeordnete Personen</div>
             <div className={`text-2xl font-bold mt-1 font-mono ${unassignedPersons.length > 0 ? 'text-amber-300' : 'text-slate-100'}`}>
-              {result.assignments.length} / {project.persons.length}
+              {result.assignments.length} / {plan.persons.length}
             </div>
           </div>
 
           <div className="glass-panel p-4 rounded-xl border border-slate-700">
-            <div className="text-xs text-slate-400 font-medium">Verletzte Harte Regeln</div>
+            <div className="text-xs text-slate-400 font-medium">Verletzte harte Regeln</div>
             <div className={`text-2xl font-bold mt-1 font-mono ${result.hardRuleViolationsCount > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
               {result.hardRuleViolationsCount}
             </div>
@@ -150,17 +179,17 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
       )}
 
       {/* Zimmerübersicht */}
-      {!result || result.assignments.length === 0 ? (
+      {!result ? (
         <div className="glass-panel p-12 rounded-2xl text-center space-y-3 border border-slate-800">
           <Sparkles className="w-12 h-12 text-slate-600 mx-auto" />
           <h3 className="text-lg font-semibold text-slate-300">Noch keine Belegung berechnet</h3>
           <p className="text-slate-400 text-sm max-w-md mx-auto">
-            Klicken Sie oben auf "Belegung berechnen", um die optimale Verteilung Ihrer Teilnehmer auf die Betten zu ermitteln.
+            Mit „Belegung berechnen“ verteilst du die Teilnehmer auf die Betten aller angegebenen Gebäude.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
-          {project.buildings.map((building) => (
+          {plan.buildings.map((building) => (
             <div key={building.id} className="space-y-4">
               <h3 className="text-lg font-bold text-slate-200 border-b border-slate-800 pb-2">{building.name}</h3>
 

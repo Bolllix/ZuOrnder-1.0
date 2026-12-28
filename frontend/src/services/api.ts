@@ -17,6 +17,8 @@ import type {
   NewDynamicRule,
   StandardRuleKey,
   Building,
+  BuildingTemplate,
+  RoomDetails,
   TableData,
   ImportValidationResult,
   AssignmentResult,
@@ -70,8 +72,13 @@ export const api = {
     return res.data;
   },
 
-  addRoom: async (projectId: string, buildingId: string, room: any): Promise<Project> => {
+  addRoom: async (projectId: string, buildingId: string, room: RoomDetails & { beds: Partial<Bed>[] }): Promise<Project> => {
     const res = await axios.post(`${API_BASE}/projects/${projectId}/buildings/${buildingId}/rooms`, room);
+    return res.data;
+  },
+
+  updateRoom: async (projectId: string, buildingId: string, roomId: string, details: RoomDetails): Promise<Project> => {
+    const res = await axios.put(`${API_BASE}/projects/${projectId}/buildings/${buildingId}/rooms/${roomId}`, details);
     return res.data;
   },
 
@@ -93,12 +100,12 @@ export const api = {
   // --------------------------------------------------------------------------
   // Gebäude-Vorlagen (wiederverwendbare Gebäude)
   // --------------------------------------------------------------------------
-  getBuildingTemplates: async (): Promise<Array<{ id: string; name: string; source: string; roomCount: number; bedCount: number; building: Building }>> => {
+  getBuildingTemplates: async (): Promise<BuildingTemplate[]> => {
     const res = await axios.get(`${API_BASE}/building-templates`);
     return res.data;
   },
 
-  saveBuildingTemplate: async (building: Building): Promise<Building> => {
+  saveBuildingTemplate: async (building: Omit<Building, 'id'> & { id?: string }): Promise<Building> => {
     const res = await axios.post(`${API_BASE}/building-templates`, building);
     return res.data;
   },
@@ -131,8 +138,8 @@ export const api = {
     return res.data;
   },
 
-  deletePerson: async (projectId: string, personId: string): Promise<Project> => {
-    const res = await axios.delete(`${API_BASE}/projects/${projectId}/persons/${personId}`);
+  deletePersons: async (projectId: string, ids: string[]): Promise<Project> => {
+    const res = await axios.delete(`${API_BASE}/projects/${projectId}/persons`, { data: ids });
     return res.data;
   },
 
@@ -192,11 +199,6 @@ export const api = {
     return res.data;
   },
 
-  processImport: async (projectId: string, mappingRequest: any): Promise<ImportValidationResult> => {
-    const res = await axios.post(`${API_BASE}/projects/${projectId}/import/process`, mappingRequest);
-    return res.data;
-  },
-
   // --------------------------------------------------------------------------
   // Belegung berechnen & exportieren
   // --------------------------------------------------------------------------
@@ -206,7 +208,7 @@ export const api = {
   },
 
   /** Lädt die Excel-Datei und löst im Browser den Download aus */
-  exportExcel: async (projectId: string, projectName: string): Promise<void> => {
+  exportExcel: async (projectId: string, projectName: string, outdated = false): Promise<void> => {
     const res = await axios.get(`${API_BASE}/projects/${projectId}/assignment/export/excel`, {
       responseType: 'blob', // Antwort ist eine Datei, kein JSON
     });
@@ -214,7 +216,7 @@ export const api = {
     const url = window.URL.createObjectURL(new Blob([res.data]));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Belegungsplan_${projectName.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`);
+    link.setAttribute('download', `${outdated ? 'VERALTET - ' : ''}Belegungsplan_${projectName.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -235,7 +237,7 @@ export const api = {
   },
 
   getUpdateStatus: async (): Promise<UpdateStatusInfo> => {
-    const res = await axios.get(`${API_BASE}/system/update-status`);
+    const res = await axios.get(`${API_BASE}/system/update-status`, { timeout: 5000 });
     return res.data;
   },
 };

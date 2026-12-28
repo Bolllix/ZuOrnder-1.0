@@ -2,6 +2,7 @@ package de.zuordner.controller;
 
 import de.zuordner.model.Building;
 import de.zuordner.model.Project;
+import de.zuordner.model.Room;
 import de.zuordner.repository.BuildingTemplateRepository;
 import de.zuordner.repository.ProjectRepository;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +44,18 @@ public class BuildingTemplateController {
      */
     @PostMapping("/api/building-templates")
     public ResponseEntity<Building> saveBuildingTemplate(@RequestBody Building building) {
+        if (building.getName() == null || building.getName().isBlank() || building.getRooms() == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        for (Room room : building.getRooms()) {
+            if (room == null || room.getBeds() == null || room.getName() == null
+                    || room.getName().isBlank() || (room.isGirlsRoom() && room.isBoysRoom())) {
+                return ResponseEntity.badRequest().build();
+            }
+            room.setName(room.getName().strip());
+        }
+        // setName übernimmt den vollständigen Standort der Zimmer in ihre Betten.
+        building.setName(building.getName().strip());
         Building saved = buildingTemplateRepository.saveTemplate(building);
         return ResponseEntity.ok(saved);
     }
