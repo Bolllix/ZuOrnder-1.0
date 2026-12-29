@@ -1,7 +1,7 @@
 {
-  "version": "2.2.1",
-  "buildDate": "2026-12-28",
-  "notes": "Gebäude A und B sowie das unveränderte Musterprojekt entfallen. Die Neumühle, eigene Projekte und eigene Vorlagen bleiben erhalten. Falls Version 2.1 nach dem Update weiter erscheint, starte Windows neu und öffne vor ZuORDNER einmal „ZuORDNER aktualisieren.vbs“.",
+  "version": "2.3.0",
+  "buildDate": "2026-12-29",
+  "notes": "Bodenmatratzen, Einzelbetten, Ober- und Unterbetten lassen sich im Zimmer hinzufügen, ändern und filtern. Unter „Gebäudevorlagen“ kannst du die Neumühle bearbeiten, als Kopie speichern oder ins Projekt übernehmen. Deine Anpassungen bleiben bei Updates erhalten.",
   "jarUrl": "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar",
-  "sha256": "ba34756d611a06d525ff8a773d3f77f5a2b82f8a18fdf0c32873b1ca17c9bc0e"
+  "sha256": "d3d8236a47c2d54cd2802983b2b8f6120d166fba828c3c016d02dd3b6c5903f2"
 }

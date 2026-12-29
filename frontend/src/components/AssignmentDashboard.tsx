@@ -10,6 +10,8 @@ import React, { useState } from 'react';
 import type { Project, Person, AssignmentResult, AssignmentPair } from '../types';
 import { api } from '../services/api';
 import { Sparkles, Bed as BedIcon, Info, RefreshCw, Download, UserX, TriangleAlert } from 'lucide-react';
+import { BedTypeLabel, BedTypeFilter } from './BedTypes';
+import { filteredRooms, type BedFilter } from './bedOptions';
 import { CalculationOverview } from './CalculationOverview';
 
 interface AssignmentDashboardProps {
@@ -53,6 +55,10 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
 
   const result: AssignmentResult | undefined = project.assignmentResult;
   const plan = result?.inputs ?? project;
+  const [bedFilter, setBedFilter] = useState<BedFilter>('');
+  const visibleBuildings = bedFilter ? plan.buildings.map(building => ({
+    ...building, rooms: filteredRooms(building.rooms, bedFilter),
+  })).filter(building => building.rooms.length) : plan.buildings;
   const date = result?.calculatedAt && new Date(result.calculatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
   // Auch nach einer Änderung gehören Personen, Räume und Kennzahlen zum selben Planstand.
@@ -189,7 +195,15 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
         </div>
       ) : (
         <div className="space-y-6">
-          {plan.buildings.map((building) => (
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <h3 className="text-base font-semibold">Zimmerbelegung</h3>
+            <BedTypeFilter rooms={plan.buildings.flatMap(b => b.rooms)} value={bedFilter} onChange={setBedFilter} />
+          </div>
+          {bedFilter && <p className="text-sm text-slate-400">
+            {visibleBuildings.length === 0 && 'Keine passenden Schlafplätze. '}
+            Der Filter ändert nur die Ansicht. Berechnung und Export enthalten alle Schlafplätze.
+          </p>}
+          {visibleBuildings.map((building) => (
             <div key={building.id} className="space-y-4">
               <h3 className="text-lg font-bold text-slate-200 border-b border-slate-800 pb-2">{building.name}</h3>
 
@@ -222,7 +236,9 @@ export const AssignmentDashboard: React.FC<AssignmentDashboardProps> = ({ projec
                             <div className="flex items-center space-x-3">
                               <BedIcon className={`w-5 h-5 ${pair ? 'text-indigo-400' : 'text-slate-600'}`} />
                               <div>
-                                <div className="text-xs font-semibold text-slate-200">{bed.name}</div>
+                                <div className="flex flex-wrap gap-1.5 items-center text-xs font-semibold text-slate-200">
+                                  {bed.name} <BedTypeLabel type={bed.bedType} />
+                                </div>
                                 {pair ? (
                                   <div className="text-sm font-bold text-indigo-300 mt-0.5">{pair.personName}</div>
                                 ) : (

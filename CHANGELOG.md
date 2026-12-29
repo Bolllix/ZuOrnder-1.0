@@ -1,5 +1,12 @@
 # Änderungen (Changelog)
 
+## Version 2.3.0 – 29.12.2026
+
+* **Schlafplätze** – Bodenmatratzen zählen jeweils als ein Platz. Bettarten wie Einzelbett, Oberbett und Unterbett sind im Zimmer sichtbar und nachträglich änderbar.
+* **Bettartfilter** – Zimmerliste, Belegungsplan und beide Excel-Tabellen lassen sich nach Bettart filtern. Eigene Regeln steuern, wer welche Plätze belegen darf oder bevorzugt erhält.
+* **Vorlagen** – Gebäude ins Projekt übernehmen, die Vorlage selbst bearbeiten oder eine unabhängige Kopie anlegen. Zimmer und Schlafplätze können hinzugefügt, geändert und entfernt werden.
+* **Neumühle** – Änderungen an der Basisvorlage bleiben im lokalen Datenordner über Updates hinweg erhalten. Das Original lässt sich nach Bestätigung wiederherstellen. Bestehende Projekte und Kopien bleiben dabei unverändert.
+
 ## Version 2.2.1 – 28.12.2026
 
 * Beim ersten Start ist die Projektliste leer. Ein neues Projekt lässt sich über „Projekt erstellen“ anlegen.

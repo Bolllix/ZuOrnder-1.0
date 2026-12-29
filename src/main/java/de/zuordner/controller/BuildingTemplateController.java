@@ -44,20 +44,27 @@ public class BuildingTemplateController {
      */
     @PostMapping("/api/building-templates")
     public ResponseEntity<Building> saveBuildingTemplate(@RequestBody Building building) {
-        if (building.getName() == null || building.getName().isBlank() || building.getRooms() == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        if (!validate(building)) return ResponseEntity.badRequest().build();
+        return ResponseEntity.ok(buildingTemplateRepository.saveTemplate(building));
+    }
+
+    /** Die Kopie erhält für Gebäude, Zimmer und Betten eigene IDs. */
+    @PostMapping("/api/building-templates/copy")
+    public ResponseEntity<Building> copyBuildingTemplate(@RequestBody Building building) {
+        if (!validate(building)) return ResponseEntity.badRequest().build();
+        return ResponseEntity.ok(buildingTemplateRepository.saveTemplate(buildingTemplateRepository.cloneBuilding(building)));
+    }
+
+    private static boolean validate(Building building) {
+        if (building.getName() == null || building.getName().isBlank() || building.getRooms() == null) return false;
         for (Room room : building.getRooms()) {
-            if (room == null || room.getBeds() == null || room.getName() == null
-                    || room.getName().isBlank() || (room.isGirlsRoom() && room.isBoysRoom())) {
-                return ResponseEntity.badRequest().build();
-            }
+            if (room == null || !Room.validBeds(room.getBeds()) || room.getName() == null
+                    || room.getName().isBlank() || (room.isGirlsRoom() && room.isBoysRoom())) return false;
             room.setName(room.getName().strip());
         }
         // setName übernimmt den vollständigen Standort der Zimmer in ihre Betten.
         building.setName(building.getName().strip());
-        Building saved = buildingTemplateRepository.saveTemplate(building);
-        return ResponseEntity.ok(saved);
+        return true;
     }
 
     /**

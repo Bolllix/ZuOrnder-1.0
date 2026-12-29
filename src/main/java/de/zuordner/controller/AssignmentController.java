@@ -4,6 +4,7 @@ import de.zuordner.engine.AssignmentService;
 import de.zuordner.model.*;
 import de.zuordner.repository.ProjectRepository;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -130,7 +131,7 @@ public class AssignmentController {
             headerStyle.setAlignment(HorizontalAlignment.CENTER);
 
             Row headerRow1 = sheet1.createRow(0);
-            String[] headers1 = {"Gebäude", "Zimmer", "Etage", "Bett", "Teilnehmer Name", "Geschlecht", "Alter", "Paar-ID", "Gruppe", "Score"};
+            String[] headers1 = {"Gebäude", "Zimmer", "Etage", "Bett", "Teilnehmer Name", "Geschlecht", "Alter", "Paar-ID", "Gruppe", "Score", "Bettart"};
             for (int i = 0; i < headers1.length; i++) {
                 Cell cell = headerRow1.createCell(i);
                 cell.setCellValue(headers1[i]);
@@ -148,6 +149,7 @@ public class AssignmentController {
                 personMap.put(p.getId(), p);
             }
 
+            Map<String, String> bedTypes = new HashMap<>();
             int rowIdx1 = 1;
             for (Building b : buildings) {
                 for (Room r : b.getRooms()) {
@@ -157,6 +159,9 @@ public class AssignmentController {
                         row.createCell(1).setCellValue(r.getName());
                         row.createCell(2).setCellValue(r.getFloor());
                         row.createCell(3).setCellValue(bed.getName());
+                        String type = bed.getBedType() == null ? "" : bed.getBedType().getDisplayName();
+                        bedTypes.put(bed.getId(), type);
+                        row.createCell(10).setCellValue(type);
 
                         AssignmentPair pair = bedAssignmentMap.get(bed.getId());
                         if (pair != null) {
@@ -174,6 +179,7 @@ public class AssignmentController {
                 }
             }
 
+            sheet1.setAutoFilter(new CellRangeAddress(0, rowIdx1 - 1, 0, headers1.length - 1));
             for (int i = 0; i < headers1.length; i++) {
                 sheet1.autoSizeColumn(i);
             }
@@ -181,7 +187,7 @@ public class AssignmentController {
             // Tabellenblatt 2: Teilnehmerliste
             Sheet sheet2 = workbook.createSheet(prefix + "Teilnehmerliste");
             Row headerRow2 = sheet2.createRow(0);
-            String[] headers2 = {"Vorname", "Nachname", "Geschlecht", "Alter", "Paar-ID", "Gruppe", "Zugewiesener Raum", "Zugewiesenes Bett", "Hinweis"};
+            String[] headers2 = {"Vorname", "Nachname", "Geschlecht", "Alter", "Paar-ID", "Gruppe", "Zugewiesener Raum", "Zugewiesenes Bett", "Hinweis", "Bettart"};
             for (int i = 0; i < headers2.length; i++) {
                 Cell cell = headerRow2.createCell(i);
                 cell.setCellValue(headers2[i]);
@@ -207,6 +213,7 @@ public class AssignmentController {
                 if (pair != null) {
                     row.createCell(6).setCellValue(pair.getBuildingName() + " - " + pair.getRoomName());
                     row.createCell(7).setCellValue(pair.getBedName());
+                    row.createCell(9).setCellValue(bedTypes.getOrDefault(pair.getBedId(), ""));
                 } else {
                     row.createCell(6).setCellValue("NICHT ZUGEORDNET");
                     row.createCell(7).setCellValue("-");
@@ -216,6 +223,7 @@ public class AssignmentController {
                 }
             }
 
+            sheet2.setAutoFilter(new CellRangeAddress(0, rowIdx2 - 1, 0, headers2.length - 1));
             for (int i = 0; i < headers2.length; i++) {
                 sheet2.autoSizeColumn(i);
             }

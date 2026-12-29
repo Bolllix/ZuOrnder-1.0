@@ -12,7 +12,7 @@
 //   type Y = 'A' | 'B'          -> Y darf nur genau 'A' oder 'B' sein
 
 /** Bettarten – müssen exakt den Werten im Java-Enum BedType entsprechen */
-export type BedType = 'SINGLE' | 'DOUBLE' | 'TOP_BUNK' | 'BOTTOM_BUNK' | 'SOFA' | 'OTHER';
+export type BedType = 'SINGLE' | 'DOUBLE' | 'TOP_BUNK' | 'BOTTOM_BUNK' | 'FLOOR_MATTRESS' | 'SOFA' | 'OTHER';
 
 /** Ein Schlafplatz (ein Doppel- oder Hochbett besteht aus zwei Einträgen) */
 export interface Bed {
@@ -53,6 +53,9 @@ export interface BuildingTemplate {
   name: string;
   source: string;
   editable: boolean;
+  kind: 'BUILT_IN' | 'PERSONAL' | 'PROJECT';
+  projectId?: string;
+  customized?: boolean;
   roomCount: number;
   bedCount: number;
   building: Building;

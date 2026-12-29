@@ -14,7 +14,8 @@
 // Außerdem vergibt jetzt der Server die Regel-IDs (früher bekamen alle neuen
 // Regeln die leere ID "" und ließen sich danach nicht mehr umschalten).
 import React, { useState } from 'react';
-import type { Project, DynamicRule, NewDynamicRule, RuleType, TargetScope, Condition, StandardRuleKey } from '../types';
+import { bedLabels, bedTypes } from './bedOptions';
+import type { BedType, Project, DynamicRule, NewDynamicRule, RuleType, TargetScope, Condition, StandardRuleKey } from '../types';
 import { api } from '../services/api';
 import {
   SlidersHorizontal,
@@ -44,7 +45,7 @@ interface RuleEditorProps {
 
 // Auswahlmöglichkeiten im Fenster "Eigene Regel erstellen"
 type WhoType = 'AGE' | 'GROUP' | 'GENDER' | 'SPECIAL' | 'ALL';
-type WhereType = 'TOP_BUNK' | 'BOTTOM_BUNK' | 'DOUBLE_BED' | 'GROUND_FLOOR' | 'SPECIFIC_FLOOR' | 'SAME_ROOM';
+type WhereType = BedType | 'GROUND_FLOOR' | 'SPECIFIC_FLOOR' | 'SAME_ROOM';
 type RatingType = 'FORBID' | 'AVOID_STRONG' | 'AVOID' | 'VERY_HIGH' | 'HIGH' | 'LOW';
 
 /** Aussehen und Text der 4 Standard-Karten. Die Regel selbst legt der Server an. */
@@ -187,11 +188,9 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
                       whoType === 'GROUP' ? `Gruppe '${whoGroupVal || 'Alle'}'` :
                       whoType === 'GENDER' ? `Geschlecht ${whoGenderVal}` :
                       whoType === 'SPECIAL' ? `Mit Anmerkung '${whoSpecialVal}'` : 'Alle Personen';
-      const whereText = whereType === 'TOP_BUNK' ? 'oberes Hochbett' :
-                        whereType === 'BOTTOM_BUNK' ? 'unteres Bett' :
-                        whereType === 'DOUBLE_BED' ? 'Doppelbett' :
-                        whereType === 'GROUND_FLOOR' ? 'Erdgeschoss' :
-                        whereType === 'SPECIFIC_FLOOR' ? `Etage ${whereFloorVal}` : 'gleiches Zimmer';
+      const whereText = whereType === 'GROUND_FLOOR' ? 'Erdgeschoss' :
+                        whereType === 'SPECIFIC_FLOOR' ? `Etage ${whereFloorVal}` :
+                        whereType === 'SAME_ROOM' ? 'gleiches Zimmer' : bedLabels[whereType];
       finalName = `${whoText} ➔ ${whereText}`;
     }
 
@@ -209,13 +208,7 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
 
     // 2. "WO" bestimmt weitere Bedingungen und den Regel-Typ (targetScope)
     let targetScope: TargetScope = 'BED_PERSON';
-    if (whereType === 'TOP_BUNK') {
-      conditions.push({ field: 'bed.isTopBunk', operator: 'EQUALS', value: true });
-    } else if (whereType === 'BOTTOM_BUNK') {
-      conditions.push({ field: 'bed.isBottomBunk', operator: 'EQUALS', value: true });
-    } else if (whereType === 'DOUBLE_BED') {
-      conditions.push({ field: 'bed.bedType', operator: 'EQUALS', value: 'DOUBLE' });
-    } else if (whereType === 'GROUND_FLOOR') {
+    if (whereType === 'GROUND_FLOOR') {
       conditions.push({ field: 'room.floor', operator: 'EQUALS', value: 0 });
       targetScope = 'ROOM_PERSON';
     } else if (whereType === 'SPECIFIC_FLOOR') {
@@ -226,6 +219,8 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
       // Sonst -> "Alle Personen mit dieser Eigenschaft zusammen" (z.B. alle über 65).
       // (In Version 1.x wurde hier fälschlich eine Paar-Regel daraus.)
       targetScope = whoType === 'GROUP' ? 'GROUP_CO_LOCATION' : 'CONDITION_CO_LOCATION';
+    } else {
+      conditions.push({ field: 'bed.bedType', operator: 'EQUALS', value: whereType });
     }
 
     // 3. "BEWERTUNG" -> harte Regel (Verbot) oder Wunsch mit Punkten
@@ -296,12 +291,11 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
     }
 
     let where = '';
-    if (whereType === 'TOP_BUNK') where = 'ins obere Hochbett';
-    else if (whereType === 'BOTTOM_BUNK') where = 'ins untere Bett';
-    else if (whereType === 'DOUBLE_BED') where = 'in ein Doppelbett';
-    else if (whereType === 'GROUND_FLOOR') where = 'ins Erdgeschoss (Etage 0)';
+    if (whereType === 'GROUND_FLOOR') where = 'ins Erdgeschoss (Etage 0)';
     else if (whereType === 'SPECIFIC_FLOOR') where = `in Etage ${whereFloorVal}`;
     else if (whereType === 'SAME_ROOM') where = 'zusammen ins selbe Zimmer';
+    else if (whereType === 'FLOOR_MATTRESS') where = 'auf einer Bodenmatratze';
+    else where = `in der Kategorie „${bedLabels[whereType]}“`;
 
     const ratingText: Record<RatingType, string> = {
       FORBID: 'STRIKT VERBOTEN (Ausgeschlossen)',
@@ -516,7 +510,9 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
                           <span className="text-slate-400">Prüfbedingungen: </span>
                           <ul className="list-disc list-inside mt-1 space-y-0.5 font-mono text-slate-200">
                             {r.conditions.map((c, i) => (
-                              <li key={i}>WENN {c.field} {c.operator} "{String(c.value)}"</li>
+                              <li key={i}>{c.field === 'bed.bedType' && c.operator === 'EQUALS'
+                                ? `Bettart ist „${bedLabels[c.value as BedType] ?? String(c.value)}“`
+                                : `WENN ${c.field} ${c.operator} "${String(c.value)}"`}</li>
                             ))}
                           </ul>
                         </div>
@@ -672,13 +668,13 @@ export const RuleEditor: React.FC<RuleEditorProps> = ({ project, onProjectUpdate
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">Ziel-Ort wählen:</label>
                   <select
-                    value={whereType}
+                    aria-label="Ziel-Ort wählen" value={whereType}
                     onChange={(e) => setWhereType(e.target.value as WhereType)}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-slate-200 text-xs font-medium"
                   >
-                    <option value="TOP_BUNK">🛏️ Oberes Hochbett</option>
-                    <option value="BOTTOM_BUNK">🛏️ Unteres Bett / Standardbett</option>
-                    <option value="DOUBLE_BED">🛏️ Doppelbett</option>
+                    <optgroup label="Bettart">
+                      {bedTypes.map(type => <option key={type} value={type}>{bedLabels[type]}</option>)}
+                    </optgroup>
                     <option value="GROUND_FLOOR">🚪 Erdgeschoss (Etage 0)</option>
                     <option value="SPECIFIC_FLOOR">🚪 Bestimmte Etage</option>
                     <option value="SAME_ROOM">👥 Zusammen ins selbe Zimmer</option>

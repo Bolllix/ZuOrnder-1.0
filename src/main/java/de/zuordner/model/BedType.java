@@ -8,8 +8,9 @@ package de.zuordner.model;
 public enum BedType {
     SINGLE("Einzelbett"),
     DOUBLE("Doppelbett"),
-    TOP_BUNK("Hochbett Oben"),
-    BOTTOM_BUNK("Hochbett Unten"),
+    TOP_BUNK("Oberbett"),
+    BOTTOM_BUNK("Unterbett"),
+    FLOOR_MATTRESS("Bodenmatratze"),
     SOFA("Schlafsofa"),
     OTHER("Sonstige Bettart");
 

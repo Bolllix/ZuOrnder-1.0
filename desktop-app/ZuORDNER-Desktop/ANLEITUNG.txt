@@ -1,5 +1,5 @@
 ===================================================
- ZuORDNER - Lokale Windows Desktop-Version (2.2.1)
+ ZuORDNER - Lokale Windows Desktop-Version (2.3.0)
 ===================================================
 
 0. Voraussetzung:
@@ -52,7 +52,7 @@
 
 7. Neu in Version 2.1:
    - Fertige Gebäude-Vorlage "Seminarhaus Neumühle" (11 Zimmer, 45 Betten):
-     Reiter "Gebäude & Betten" -> "Aus Vorlage / anderem Projekt"
+     Reiter "Gebäude & Betten" -> "Gebäudevorlagen"
      -> "Seminarhaus Neumühle" -> "Übernehmen".
 
 8. Neu in Version 2.2:
@@ -66,6 +66,21 @@
    - Das Musterprojekt und die mitgelieferten Gebäude A und B entfallen.
      Ein unverändertes Musterprojekt wird als .muster-backup gesichert.
      Bearbeitete Projekte und eigene Gebäudevorlagen bleiben erhalten.
+
+10. Neu in Version 2.3
+   - Unter "Gebäude & Betten" beim Zimmer auf "Zimmer & Betten
+     bearbeiten" klicken. Mit "+ Bodenmatratze" einen Platz hinzufügen
+     und "Zimmer speichern" wählen. Hier lässt sich auch die Bettart
+     für jeden Schlafplatz einzeln ändern.
+   - "Alle Bettarten" filtert die Ansicht. Für die Zuteilung im
+     Regel-Editor eine eigene Regel für die gewünschte Bettart anlegen.
+   - In "Gebäudevorlagen" gibt es drei Möglichkeiten.
+     "Übernehmen" legt ein eigenes Gebäude im geöffneten Projekt an.
+     "Bearbeiten" ändert die Vorlage für künftige Übernahmen.
+     "Kopie erstellen" speichert eine weitere, unabhängige Vorlage.
+   - Die bearbeitete Neumühle bleibt bei Updates auf diesem Rechner
+     im gleichen Windows-Konto erhalten. "Original wiederherstellen"
+     entfernt nach Bestätigung nur die Anpassung der Basisvorlage.
 
 Viel Freude mit ZuORDNER!
 ===================================================

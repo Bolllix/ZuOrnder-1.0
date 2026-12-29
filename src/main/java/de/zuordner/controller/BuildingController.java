@@ -8,7 +8,10 @@ import de.zuordner.repository.ProjectRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * ============================================================================
@@ -19,7 +22,7 @@ import java.util.List;
  *   POST   /                                   -> Gebäude anlegen
  *   DELETE /{buildingId}                       -> Gebäude löschen
  *   POST   /{buildingId}/rooms                 -> Raum (mit Betten) anlegen
- *   PUT    /{buildingId}/rooms/{roomId}        -> Raumdaten ändern, Betten behalten
+ *   PUT    /{buildingId}/rooms/{roomId}        -> Raumdaten und optional Schlafplätze ändern
  *   DELETE /{buildingId}/rooms/{roomId}        -> Raum löschen
  *   POST   /{buildingId}/rooms/{roomId}/beds   -> einzelnes Bett hinzufügen
  *   DELETE /{buildingId}/rooms/{roomId}/beds/{bedId} -> Bett löschen
@@ -73,6 +76,8 @@ public class BuildingController {
      */
     @PostMapping("/{buildingId}/rooms")
     public ResponseEntity<Project> addRoom(@PathVariable String projectId, @PathVariable String buildingId, @RequestBody Room room) {
+        if (room.getName() == null || room.getName().isBlank() || (room.isGirlsRoom() && room.isBoysRoom())
+                || !Room.validBeds(room.getBeds())) return ResponseEntity.badRequest().build();
         return projectRepository.getProjectById(projectId)
                 .map(p -> {
                     for (Building b : p.getBuildings()) {
@@ -88,13 +93,19 @@ public class BuildingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    public record RoomDetails(String name, Integer floor, boolean girlsRoom, boolean boysRoom) {}
+    // Frühere Clients senden keine Betten mit. Nur eine explizite Liste ersetzt die Schlafplätze.
+    public record RoomDetails(String name, Integer floor, boolean girlsRoom, boolean boysRoom, List<Bed> beds) {
+        public RoomDetails(String name, Integer floor, boolean girlsRoom, boolean boysRoom) {
+            this(name, floor, girlsRoom, boysRoom, null);
+        }
+    }
 
     @PutMapping("/{buildingId}/rooms/{roomId}")
     public ResponseEntity<Project> updateRoom(@PathVariable String projectId, @PathVariable String buildingId,
                                                @PathVariable String roomId, @RequestBody RoomDetails change) {
         if (change.name() == null || change.name().isBlank() || change.floor() == null
-                || (change.girlsRoom() && change.boysRoom())) {
+                || (change.girlsRoom() && change.boysRoom())
+                || (change.beds() != null && !Room.validBeds(change.beds()))) {
             return ResponseEntity.badRequest().build();
         }
         Project project = projectRepository.getProjectById(projectId).orElse(null);
@@ -103,6 +114,15 @@ public class BuildingController {
             if (!buildingId.equals(building.getId())) continue;
             for (Room room : building.getRooms()) {
                 if (!roomId.equals(room.getId())) continue;
+                if (change.beds() != null) {
+                    Set<String> otherBeds = project.getBuildings().stream().flatMap(b -> b.getRooms().stream())
+                            .filter(r -> r != room).flatMap(r -> r.getBeds().stream())
+                            .map(Bed::getId).collect(Collectors.toSet());
+                    if (change.beds().stream().anyMatch(bed -> otherBeds.contains(bed.getId()))) {
+                        return ResponseEntity.badRequest().build();
+                    }
+                    room.setBeds(new ArrayList<>(change.beds()));
+                }
                 room.setName(change.name().strip());
                 room.setFloor(change.floor());
                 room.setGirlsRoom(change.girlsRoom());

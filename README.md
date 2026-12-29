@@ -1,6 +1,6 @@
 # ZuORDNER – Webanwendung zur automatisierten Zimmer- & Bettenzuordnung
 
-**Version 2.2.1** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
+**Version 2.3.0** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
 
 Eine datengetriebene Anwendung zur optimalen Verteilung von Teilnehmern auf verfügbare Räume und Betten in Jugendherbergen und Unterkünften. Läuft als Webanwendung oder als Windows-Desktop-Programm (Ordner `desktop-app/`).
 
@@ -9,9 +9,10 @@ Eine datengetriebene Anwendung zur optimalen Verteilung von Teilnehmern auf verf
 ## 🚀 Highlights & Kernfunktionen
 
 1. **Visuelle Gebäude- & Einzelbettenverwaltung**
-   * Gebäude, Etagen, Räume (optional als Mädchen- oder Jungenzimmer markiert) und einzelne Betten (Einzelbett, Hochbett Oben/Unten, Doppelbett, Schlafsofa).
-   * Gebäude als Vorlage speichern und in anderen Projekten wiederverwenden.
-   * Unter „Gebäude & Betten“ → „Aus Vorlage / anderem Projekt“ steht das **Seminarhaus Neumühle** mit 11 Zimmern und 45 Betten bereit.
+   * „Zimmer & Betten bearbeiten“ öffnet die einzelnen Schlafplätze. Einzelbett, Unterbett, Oberbett und Bodenmatratze zählen jeweils als ein Platz. Ein vollständiges Etagen- oder Doppelbett fügt zwei Plätze hinzu.
+   * Der Bettartfilter in der Zimmerliste und im Belegungsplan ändert nur die Ansicht. Für die Zuteilung kann eine eigene Regel jede Bettart gezielt bevorzugen, vermeiden oder ausschließen. Beide Excel-Tabellen enthalten eine filterbare Spalte „Bettart“.
+   * Unter „Gebäude & Betten“ → „Gebäudevorlagen“ steht das **Seminarhaus Neumühle** mit ursprünglich 11 Zimmern und 45 Betten bereit. „Bearbeiten“ speichert eine lokale Fassung für künftige Übernahmen. Unter Windows bleibt sie in `%APPDATA%\ZuORDNER\data\building-templates` bei Updates erhalten. „Original wiederherstellen“ entfernt nach Bestätigung nur die lokale Anpassung.
+   * „Übernehmen“ fügt ein eigenständiges Gebäude ins aktuelle Projekt ein. „Kopie erstellen“ legt eine weitere Vorlage an. Bereits übernommene Gebäude bleiben bei Änderungen an der Vorlage unverändert.
 
 2. **Regelsystem (ohne Codeänderungen)**
    * **4 Praxis-Standards mit eigenem Schalter**, die sich gegenseitig nicht beeinflussen:
@@ -95,7 +96,11 @@ Bleibt Version 2.0 oder 2.1 nach dem Neustart unverändert, kann die alte App de
 | `POST` | `/api/projects/{id}/buildings` | Gebäude hinzufügen |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}` | Gebäude löschen |
 | `POST` | `/api/projects/{id}/buildings/{bId}/rooms` | Raum hinzufügen |
-| `PUT` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}` | Name, Etage und Zimmerart ändern, bestehende Betten behalten |
+| `PUT` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}` | Zimmer ändern. Ohne `beds` bleiben die Schlafplätze erhalten, mit `beds` wird die Liste ersetzt. |
+| `GET` | `/api/building-templates` | Basisvorlage mit lokalen Änderungen, eigene Vorlagen und Projektgebäude |
+| `POST` | `/api/building-templates` | Vorlage unter ihrer ID speichern |
+| `POST` | `/api/building-templates/copy` | Unabhängige Kopie mit neuen IDs speichern |
+| `DELETE` | `/api/building-templates/{templateId}` | Eigene Vorlage löschen oder lokale Bearbeitung einer Basisvorlage zurücksetzen |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}` | Raum löschen |
 | `POST` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}/beds` | Einzelnes Bett hinzufügen |
 | `DELETE` | `/api/projects/{id}/buildings/{bId}/rooms/{rId}/beds/{bedId}` | Einzelnes Bett löschen |

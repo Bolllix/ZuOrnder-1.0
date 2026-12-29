@@ -20,6 +20,7 @@ export function CalculationOverview({ inputs }: { inputs: AssignmentInputs }) {
   const { persons, buildings, rules } = inputs;
   const houses = buildings.map(building => ({
     ...building,
+    mattresses: building.rooms.flatMap(r => r.beds).filter(b => b.bedType === 'FLOOR_MATTRESS').length,
     beds: building.rooms.reduce((n, room) => n + room.beds.length, 0),
   }));
   const capacity = houses.reduce((n, building) => n + building.beds, 0);
@@ -58,10 +59,10 @@ export function CalculationOverview({ inputs }: { inputs: AssignmentInputs }) {
               </div>
               {difference < 0 ? (
                 <p className="flex items-center gap-1.5 text-xs text-amber-300">
-                  <TriangleAlert className="size-3.5" /> {difference === -1 ? '1 Bett fehlt' : `${-difference} Betten fehlen`}
+                  <TriangleAlert className="size-3.5" /> {difference === -1 ? '1 Platz fehlt' : `${-difference} Plätze fehlen`}
                 </p>
               ) : (
-                <p className="text-xs text-slate-400">{capacity} {capacity === 1 ? 'Bett' : 'Betten'} für {persons.length} {persons.length === 1 ? 'Person' : 'Personen'}</p>
+                <p className="text-xs text-slate-400">{capacity} {capacity === 1 ? 'Schlafplatz' : 'Schlafplätze'} für {persons.length} {persons.length === 1 ? 'Person' : 'Personen'}</p>
               )}
             </div>
           </>
@@ -70,7 +71,7 @@ export function CalculationOverview({ inputs }: { inputs: AssignmentInputs }) {
 
       <section className="space-y-3 lg:px-6">
         <h4 className="flex items-center gap-2 font-semibold text-slate-100">
-          <Building2 className="size-4 text-indigo-400" /> {houses.length} Gebäude · {capacity} {capacity === 1 ? 'Bett' : 'Betten'}
+          <Building2 className="size-4 text-indigo-400" /> {houses.length} Gebäude · {capacity} {capacity === 1 ? 'Schlafplatz' : 'Schlafplätze'}
         </h4>
         {!houses.length && <p className="text-slate-400">Noch kein Gebäude im Projekt.</p>}
         <ul className="space-y-3">
@@ -78,7 +79,8 @@ export function CalculationOverview({ inputs }: { inputs: AssignmentInputs }) {
             <li key={house.id}>
               <p className="text-slate-200 break-words">{house.name}</p>
               <p className="text-xs mt-0.5 text-slate-400">
-                {house.rooms.length} Zimmer · {house.beds} {house.beds === 1 ? 'Bett' : 'Betten'}
+                {house.rooms.length} Zimmer · {house.beds} {house.beds === 1 ? 'Platz' : 'Plätze'}
+                {house.mattresses > 0 && <span className="block text-amber-200">davon {house.mattresses} {house.mattresses === 1 ? 'Bodenmatratze' : 'Bodenmatratzen'}</span>}
               </p>
             </li>
           ))}

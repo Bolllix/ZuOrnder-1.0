@@ -100,6 +100,14 @@ public class Room {
         this.beds = beds;
     }
 
+    /** Eine Bodenmatratze zählt wie jeder andere Eintrag als genau ein Schlafplatz. */
+    public static boolean validBeds(List<Bed> beds) {
+        return beds != null && beds.stream().allMatch(bed -> bed != null && bed.getBedType() != null
+                && bed.getName() != null && !bed.getName().isBlank()
+                && bed.getId() != null && !bed.getId().isBlank())
+                && beds.stream().map(Bed::getId).distinct().count() == beds.size();
+    }
+
     public Map<String, Object> getCustomAttributes() {
         return customAttributes;
     }

@@ -77,7 +77,7 @@ export const api = {
     return res.data;
   },
 
-  updateRoom: async (projectId: string, buildingId: string, roomId: string, details: RoomDetails): Promise<Project> => {
+  updateRoom: async (projectId: string, buildingId: string, roomId: string, details: RoomDetails & { beds?: Bed[] }): Promise<Project> => {
     const res = await axios.put(`${API_BASE}/projects/${projectId}/buildings/${buildingId}/rooms/${roomId}`, details);
     return res.data;
   },
@@ -107,6 +107,11 @@ export const api = {
 
   saveBuildingTemplate: async (building: Omit<Building, 'id'> & { id?: string }): Promise<Building> => {
     const res = await axios.post(`${API_BASE}/building-templates`, building);
+    return res.data;
+  },
+
+  copyBuildingTemplate: async (building: Building): Promise<Building> => {
+    const res = await axios.post(`${API_BASE}/building-templates/copy`, building);
     return res.data;
   },
 

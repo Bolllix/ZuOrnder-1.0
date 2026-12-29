@@ -10,9 +10,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -99,38 +103,41 @@ public class BuildingTemplateRepository {
         return new ArrayList<>(templates.values());
     }
 
-    /**
-     * Sammelt alle verfügbaren Gebäude: mitgelieferte Vorlagen, selbst gespeicherte
-     * Vorlagen PLUS alle Gebäude aus allen bisherigen Projekten!
-     * Das Feld "source" sagt dem Frontend, woher ein Gebäude kommt. Nur Einträge
-     * aus der "Bibliothek" bekommen dort einen Löschen-Knopf.
-     */
+    /** Lokale Änderungen haben über die feste Vorlagen-ID auch nach einem Update Vorrang. */
     public List<Map<String, Object>> getAllAvailableBuildingsWithSource() {
         List<Map<String, Object>> result = new ArrayList<>();
-
+        Set<String> builtInIds = new HashSet<>();
         for (Building building : BuiltInBuildings.all()) {
-            result.add(templateEntry(building, "Mitgelieferte Vorlage", false));
+            builtInIds.add(building.getId());
+            Building local = templates.get(building.getId());
+            var entry = templateEntry(local == null ? building : local, "Mitgelieferte Vorlage", "BUILT_IN");
+            entry.put("customized", local != null);
+            result.add(entry);
         }
         for (Building building : templates.values()) {
-            result.add(templateEntry(building, "Bibliothek / Vorlage", true));
+            if (!builtInIds.contains(building.getId())) {
+                result.add(templateEntry(building, "Bibliothek / Vorlage", "PERSONAL"));
+            }
         }
         for (Project project : projectRepository.getAllProjects()) {
             if (project.getBuildings() == null) continue;
             for (Building building : project.getBuildings()) {
                 if (LegacySample.isOriginalBuilding(project, building)) continue;
-                result.add(templateEntry(building, "Projekt: " + project.getName(), false));
+                var entry = templateEntry(building, "Projekt: " + project.getName(), "PROJECT");
+                entry.put("projectId", project.getId());
+                result.add(entry);
             }
         }
         return result;
     }
 
-    /** Nur eigene Vorlagen lassen sich direkt ändern. Die übrigen Einträge sind Kopiervorlagen. */
-    private Map<String, Object> templateEntry(Building building, String source, boolean editable) {
+    private Map<String, Object> templateEntry(Building building, String source, String kind) {
         Map<String, Object> item = new HashMap<>();
         item.put("id", building.getId());
         item.put("name", building.getName());
         item.put("source", source);
-        item.put("editable", editable);
+        item.put("kind", kind);
+        item.put("editable", !"PROJECT".equals(kind));
         item.put("roomCount", building.getRooms().size());
         item.put("bedCount", building.getAllBeds().size());
         item.put("building", building);
@@ -138,36 +145,48 @@ public class BuildingTemplateRepository {
     }
 
     /** Speichert ein Gebäude als Vorlage (Arbeitsspeicher + Datei). */
-    public Building saveTemplate(Building building) {
+    public synchronized Building saveTemplate(Building building) {
         if (building.getId() == null || building.getId().trim().isEmpty()) {
             building.setId(UUID.randomUUID().toString());
         }
-        templates.put(building.getId(), building);
         saveTemplateToDisk(building);
+        templates.put(building.getId(), building);
         return building;
     }
 
-    /** Löscht eine Vorlage. Gibt false zurück, wenn es sie nicht gab. */
-    public boolean deleteTemplate(String id) {
-        Building removed = templates.remove(id);
-        if (removed != null) {
-            try {
-                Path filePath = storageDir.resolve(id + ".json");
-                Files.deleteIfExists(filePath);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+    /** Bei einer Basisvorlage wird nur die lokale Anpassung entfernt. */
+    public synchronized boolean deleteTemplate(String id) {
+        if (!templates.containsKey(id)) return false;
+        try {
+            Files.deleteIfExists(templatePath(id));
+            templates.remove(id);
             return true;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Vorlage konnte nicht entfernt werden.", e);
         }
-        return false;
+    }
+
+    private Path templatePath(String id) {
+        if (id.contains("/") || id.contains("\\") || id.contains(":")) throw new IllegalArgumentException("Ungültige Vorlagen-ID");
+        return storageDir.resolve(id + ".json");
     }
 
     private void saveTemplateToDisk(Building building) {
+        Path target = templatePath(building.getId());
         try {
-            Path filePath = storageDir.resolve(building.getId() + ".json");
-            objectMapper.writeValue(filePath.toFile(), building);
-        } catch (Exception e) {
-            e.printStackTrace();
+            Path temp = Files.createTempFile(storageDir, "vorlage-", ".tmp");
+            try {
+                objectMapper.writeValue(temp.toFile(), building);
+                try {
+                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Vorlage konnte nicht gespeichert werden.", e);
         }
     }
 
