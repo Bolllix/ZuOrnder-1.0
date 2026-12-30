@@ -25,7 +25,6 @@ import java.util.Set;
  */
 @RestController
 @RequestMapping("/api/projects/{projectId}/persons")
-@CrossOrigin(origins = "*")
 public class PersonController {
 
     private final ProjectRepository projectRepository;

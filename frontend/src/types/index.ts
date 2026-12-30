@@ -48,6 +48,17 @@ export interface Building {
   rooms: Room[];
 }
 
+export interface StorageInfo {
+  desktop: boolean;
+  warnings: string[];
+}
+
+export interface Backup {
+  format: 'ZuORDNER-1';
+  houses: Building[];
+  projects: Project[];
+}
+
 export interface BuildingTemplate {
   id: string;
   name: string;

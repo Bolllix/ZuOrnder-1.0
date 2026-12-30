@@ -1,6 +1,7 @@
 package de.zuordner;
 
 import org.springframework.boot.SpringApplication;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
@@ -18,6 +19,10 @@ public class ZuordnerApplication {
 
     /** Einstiegspunkt: Java ruft beim Start (java -jar zuordner-app.jar) diese Methode auf. */
     public static void main(String[] args) {
-        SpringApplication.run(ZuordnerApplication.class, args);
+        SpringApplication app = new SpringApplication(ZuordnerApplication.class);
+        if (System.getProperty("os.name", "").startsWith("Windows")) {
+            app.setDefaultProperties(Map.of("server.address", "127.0.0.1"));
+        }
+        app.run(args);
     }
 }

@@ -20,7 +20,6 @@ import java.util.Map;
  * Gebäude direkt aus einem anderen Projekt kopieren.
  */
 @RestController
-@CrossOrigin(origins = "*")
 public class BuildingTemplateController {
 
     private final BuildingTemplateRepository buildingTemplateRepository;
@@ -39,6 +38,20 @@ public class BuildingTemplateController {
         return ResponseEntity.ok(buildingTemplateRepository.getAllAvailableBuildingsWithSource());
     }
 
+    public record NewProject(String name, String description, Building building) {}
+
+    /** Ein einzelner Speichervorgang, auch wenn ein Haus aus einem alten Projekt stammt. */
+    @PostMapping("/api/projects/from-building")
+    public ResponseEntity<Project> createWithHouse(@RequestBody NewProject request) {
+        if (request.name() == null || request.name().isBlank()
+                || request.building() == null || !validate(request.building())) {
+            return ResponseEntity.badRequest().build();
+        }
+        Project project = new Project(request.name().strip(), request.description());
+        project.getBuildings().add(buildingTemplateRepository.cloneBuilding(request.building()));
+        return ResponseEntity.ok(projectRepository.saveProject(project));
+    }
+
     /**
      * Speichert ein Gebäude als dauerhafte Vorlage in die Bibliothek.
      */
@@ -55,8 +68,8 @@ public class BuildingTemplateController {
         return ResponseEntity.ok(buildingTemplateRepository.saveTemplate(buildingTemplateRepository.cloneBuilding(building)));
     }
 
-    private static boolean validate(Building building) {
-        if (building.getName() == null || building.getName().isBlank() || building.getRooms() == null) return false;
+    static boolean validate(Building building) {
+        if (building == null || building.getName() == null || building.getName().isBlank() || building.getRooms() == null) return false;
         for (Room room : building.getRooms()) {
             if (room == null || !Room.validBeds(room.getBeds()) || room.getName() == null
                     || room.getName().isBlank() || (room.isGirlsRoom() && room.isBoysRoom())) return false;

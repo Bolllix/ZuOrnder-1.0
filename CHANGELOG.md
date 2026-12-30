@@ -1,5 +1,12 @@
 # Änderungen (Changelog)
 
+## Version 2.4.0 – 30.12.2026
+
+* **Häuser & Projekte** öffnet sich beim Start. Ein Haus lässt sich ohne Projekt anlegen und für beliebig viele Freizeiten verwenden. Bestehende Projekte behalten ihre eigenen Zimmer. „Als Haus speichern“ übernimmt auch ältere Projektgebäude.
+* **Lokale Speicherung** legt vor dem Ersetzen eine Sicherung an, schreibt über eine temporäre Datei und meldet Fehler. Beim Start einer neuen Version wird der vorgefundene Stand vor einer Umwandlung gesichert. Die Windows-App ist standardmäßig nur am eigenen PC erreichbar.
+* **Daten sichern & einlesen** überträgt wahlweise nur Häuser oder alle geladenen Daten einschließlich Teilnehmer und Belegungsplänen. Beim Einlesen entstehen eigene Kopien. Die JSON-Dateien sind unverschlüsselt.
+* **Windows-Start** wartet auf die lokale Anwendung und öffnet eine bereits laufende Instanz erneut. Im neuen ZIP liegt eine Anleitung zu Datenordnern und Sicherungen.
+
 ## Version 2.3.0 – 29.12.2026
 
 * **Schlafplätze** – Bodenmatratzen zählen jeweils als ein Platz. Bettarten wie Einzelbett, Oberbett und Unterbett sind im Zimmer sichtbar und nachträglich änderbar.

@@ -27,7 +27,6 @@ import java.util.Map;
  * TableMappingService.
  */
 @RestController
-@CrossOrigin(origins = "*")
 public class ImportController {
 
     private final ExcelCsvImporter importer;

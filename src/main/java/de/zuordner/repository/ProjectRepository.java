@@ -1,16 +1,15 @@
 package de.zuordner.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import de.zuordner.model.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,88 +34,38 @@ public class ProjectRepository {
 
     /** Alle Projekte im Arbeitsspeicher: Projekt-ID -> Projekt */
     private final Map<String, Project> projects = new ConcurrentHashMap<>();
-    /** Wandelt Java-Objekte in JSON-Text um und zurück (INDENT_OUTPUT = schön eingerückt) */
-    private final ObjectMapper objectMapper;
-    /** Ordner, in dem die Projektdateien liegen */
-    private final Path storageDir;
+    private final DataFiles<Project> files;
 
-    /** Wird von Spring Boot benutzt: Speicherort automatisch wählen (siehe defaultStorageDir). */
-    public ProjectRepository() {
-        this(defaultStorageDir());
+    @Autowired
+    public ProjectRepository(@Value("${zuordner.version}") String version) {
+        this(DataFiles.root().resolve("projects"), version);
     }
 
-    /**
-     * Speicherort selbst festlegen – praktisch für automatische Tests, die in
-     * einen temporären Ordner schreiben sollen statt in die echten Projektdaten.
-     */
     public ProjectRepository(Path storageDir) {
-        this.objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-        this.storageDir = storageDir;
-
-        initStorage();
-        loadProjectsFromDisk();
+        this(storageDir, null);
     }
 
-    /**
-     * Standard-Speicherort: Unter Windows gibt es die Umgebungsvariable APPDATA
-     * (z.B. C:\Users\Max\AppData\Roaming) – dort bleiben die Daten auch bei Updates
-     * erhalten. Sonst wird der Ordner data/projects im Programmordner benutzt.
-     */
-    private static Path defaultStorageDir() {
-        String appData = System.getenv("APPDATA");
-        if (appData != null && !appData.trim().isEmpty()) {
-            return Paths.get(appData, "ZuORDNER", "data", "projects");
-        }
-        return Paths.get("data", "projects");
-    }
-
-    /** Legt den Speicherordner an, falls er noch nicht existiert. */
-    private void initStorage() {
-        try {
-            if (!Files.exists(storageDir)) {
-                Files.createDirectories(storageDir);
+    public ProjectRepository(Path storageDir, String version) {
+        files = new DataFiles<>(storageDir, Project.class);
+        files.load(version, (path, project) -> {
+            boolean migrated = ProjectMigration.migrate(project);
+            project.getAllBeds(); // Beschädigte Gebäude beim Laden melden, bevor sie die Übersicht blockieren.
+            updateAssignmentStatus(project);
+            if (LegacySample.isUnchanged(project)) {
+                archiveSample(path);
+                return;
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+            if (migrated) {
+                Path backup = path.resolveSibling(path.getFileName() + ".v1-backup");
+                if (Files.notExists(backup)) Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES);
+                files.save(project.getId(), project);
+            }
+            projects.put(project.getId(), project);
+        });
     }
 
-    /**
-     * Liest alle *.json-Dateien aus dem Speicherordner ein. Alte Dateien aus
-     * Version 1.x werden dabei automatisch repariert ({@link ProjectMigration});
-     * vorher wird eine Sicherheitskopie "*.json.v1-backup" angelegt.
-     */
-    private void loadProjectsFromDisk() {
-        try {
-            File dir = storageDir.toFile();
-            if (dir.exists() && dir.isDirectory()) {
-                File[] files = dir.listFiles((d, name) -> name.endsWith(".json"));
-                if (files != null) {
-                    for (File f : files) {
-                        try {
-                            Project project = objectMapper.readValue(f, Project.class);
-                            if (project != null && project.getId() != null) {
-                                boolean migrated = ProjectMigration.migrate(project);
-                                updateAssignmentStatus(project);
-                                if (LegacySample.isUnchanged(project)) {
-                                    archiveSample(f.toPath());
-                                    continue;
-                                }
-                                if (migrated) {
-                                    backupBeforeMigration(f);
-                                    saveProjectToDisk(project);
-                                }
-                                projects.put(project.getId(), project);
-                            }
-                        } catch (Exception e) {
-                            System.err.println("Fehler beim Laden von Projekt " + f.getName() + ": " + e.getMessage());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public List<String> getLoadWarnings() {
+        return files.warnings();
     }
 
     /** Die unveränderte Demo aus der Projektliste nehmen, ohne eine Sicherung zu überschreiben. */
@@ -126,18 +75,6 @@ public class ProjectRepository {
             if (!Files.exists(backup)) Files.move(file, backup);
         } catch (IOException e) {
             System.err.println("Musterprojekt bleibt als Datei erhalten: " + e.getMessage());
-        }
-    }
-
-    /** Kopiert eine Projektdatei nach "<name>.v1-backup" (nur einmal, eine vorhandene Kopie bleibt). */
-    private void backupBeforeMigration(File original) {
-        try {
-            Path backup = original.toPath().resolveSibling(original.getName() + ".v1-backup");
-            if (!Files.exists(backup)) {
-                Files.copy(original.toPath(), backup, StandardCopyOption.COPY_ATTRIBUTES);
-            }
-        } catch (Exception e) {
-            System.err.println("Sicherheitskopie von " + original.getName() + " fehlgeschlagen: " + e.getMessage());
         }
     }
 
@@ -156,19 +93,26 @@ public class ProjectRepository {
     }
 
     /** Speichert ein Projekt (neu oder geändert) im Arbeitsspeicher UND auf der Festplatte. */
-    public Project saveProject(Project project) {
+    public synchronized Project saveProject(Project project) {
         if (project.getId() == null || project.getId().trim().isEmpty()) {
             project.setId(UUID.randomUUID().toString());
         }
-        updateAssignmentStatus(project);
-        projects.put(project.getId(), project);
-        saveProjectToDisk(project);
-        return project;
+        String id = project.getId();
+        try {
+            updateAssignmentStatus(project);
+            project.setUpdatedAt(LocalDateTime.now().toString());
+            files.save(id, project);
+            projects.put(id, project);
+            return project;
+        } catch (RuntimeException e) {
+            projects.computeIfPresent(id, (key, ignored) -> files.lastSaved(key));
+            throw e;
+        }
     }
 
     /** Auch verschachtelte Räume, Betten und Bedingungen dürfen sich im alten Plan nicht mitändern. */
     public AssignmentResult.Inputs copyInputs(Project project) {
-        return objectMapper.convertValue(inputsOf(project), AssignmentResult.Inputs.class);
+        return DataFiles.JSON.convertValue(inputsOf(project), AssignmentResult.Inputs.class);
     }
 
     private AssignmentResult.Inputs inputsOf(Project project) {
@@ -184,31 +128,14 @@ public class ProjectRepository {
             return;
         }
         // Wird eine Änderung rückgängig gemacht, passt der Plan wieder.
-        result.setOutdated(!objectMapper.valueToTree(result.getInputs()).equals(objectMapper.valueToTree(inputsOf(project))));
+        result.setOutdated(!DataFiles.JSON.valueToTree(result.getInputs()).equals(DataFiles.JSON.valueToTree(inputsOf(project))));
     }
 
     /** Löscht ein Projekt samt Datei. Gibt false zurück, wenn es das Projekt nicht gab. */
-    public boolean deleteProject(String id) {
-        Project removed = projects.remove(id);
-        if (removed != null) {
-            try {
-                Path filePath = storageDir.resolve(id + ".json");
-                Files.deleteIfExists(filePath);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** Schreibt ein Projekt als "<id>.json" in den Speicherordner. */
-    private void saveProjectToDisk(Project project) {
-        try {
-            Path filePath = storageDir.resolve(project.getId() + ".json");
-            objectMapper.writeValue(filePath.toFile(), project);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public synchronized boolean deleteProject(String id) {
+        if (!projects.containsKey(id)) return false;
+        files.delete(id);
+        projects.remove(id);
+        return true;
     }
 }

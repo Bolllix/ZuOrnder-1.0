@@ -30,7 +30,6 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/projects/{projectId}/buildings")
-@CrossOrigin(origins = "*")
 public class BuildingController {
 
     private final ProjectRepository projectRepository;

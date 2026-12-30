@@ -21,3 +21,6 @@ data/projects/*.json
 data/projects/*.muster-backup
 data/projects/*.v1-backup
 data/building-templates/
+data/projects/previous/
+data/projects/*.tmp
+data/backups/

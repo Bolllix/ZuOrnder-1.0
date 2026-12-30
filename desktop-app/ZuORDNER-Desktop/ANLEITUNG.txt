@@ -1,86 +1,71 @@
-===================================================
- ZuORDNER - Lokale Windows Desktop-Version (2.3.0)
-===================================================
+ZuORDNER 2.4.0 für Windows
 
-0. Voraussetzung:
-   Java ab Version 17 muss installiert sein
-   (z.B. kostenlos von https://adoptium.net).
+Einmal einrichten
+  1. Java ab Version 17 muss installiert sein.
+  2. Die ZIP-Datei vollständig in einen festen Ordner entpacken.
+     Wenn eine ältere Version läuft, Windows zuerst neu starten.
+  3. „Desktop-Verknuepfung erstellen.vbs“ doppelt anklicken.
+     Danach genügt ein Doppelklick auf das Desktop-Symbol „ZuORDNER“.
+     Alternativ „ZuORDNER starten.vbs“ öffnen.
 
-1. Programm starten:
-   Mache einfach einen Doppelklick auf "ZuORDNER starten.vbs".
-   Die Anwendung startet im Hintergrund und öffnet sich
-   automatisch in deinem Webbrowser (unter http://localhost:8080).
-   Beim ersten Start kannst du mit „Projekt erstellen“ dein erstes
-   eigenes Projekt anlegen.
+Häuser und Projekte
+  1. „Haus anlegen“ wählen und den Namen eingeben. Mit „Zimmer
+     hinzufügen“ die Zimmer und Schlafplätze einrichten. Am Ende
+     „Haus speichern“ anklicken. Damit werden alle Zimmer gespeichert.
+  2. Die Neumühle ist ein Beispiel mit vorläufigen Zimmernamen.
+     „Bearbeiten“ speichert deine Fassung für spätere Projekte.
+     „Kopie erstellen“ legt ein weiteres Haus an.
+  3. Beim gewünschten Haus „Projekt starten“ wählen und der Freizeit
+     einen Namen geben. Jedes Projekt hat eine eigene Kopie der Zimmer
+     und Betten. Die Teilnehmerliste ist anfangs leer.
+  4. In „Meine Projekte“ kannst du über „Als Haus speichern“ auch die
+     Zimmer eines älteren Projekts wiederverwenden.
+  5. „Häuser & Projekte“ oben links führt zurück zur Startseite.
 
-2. Desktop-Symbol anlegen (optional):
-   Mache einen Doppelklick auf "Desktop-Verknuepfung erstellen.vbs".
-   Danach hast du ein direktes ZuORDNER-Symbol auf deinem Windows-Desktop.
+Wo liegen meine Daten?
+  ZuORDNER läuft auf deinem PC. Der Browser zeigt die Oberfläche an.
+  „localhost“ meint den aktuellen Rechner. Auf einem zweiten PC oder
+  in einem anderen Windows-Konto siehst du einen eigenen Datenbestand.
 
-3. Einfaches Aktualisieren (Updates):
-   Wenn eine neue Version verfügbar ist, kannst du sie auf zwei Wegen laden:
-   a) Klicke in der App oben rechts auf die Versionsnummer oder den
-      gelben Update-Knopf. Wähle bei Bedarf "Nach Updates suchen"
-      und anschließend "Jetzt automatisch aktualisieren".
-   b) Für das separate Update Windows neu starten und vor dem Öffnen
-      der App im Programmordner "ZuORDNER aktualisieren.vbs" doppelt
-      anklicken. Das hilft auch, wenn nach dem Update noch die
-      bisherige Version 2.0 oder 2.1 erscheint.
-   Nach dem Neustart siehst du die installierte Version oben rechts.
+  Windows-Taste + R drücken, %APPDATA%\ZuORDNER\data eingeben und
+  die Eingabetaste drücken. Dort liegen diese Ordner.
 
-4. Dauerhafte Speicherung:
-   Alle deine Gebäude, Räume, Teilnehmer und Projekte werden
-   dauerhaft und sicher lokal auf deinem Computer gespeichert:
-   (unter C:\Users\<DeinName>\AppData\Roaming\ZuORDNER\data\)
-   Das Update ersetzt die Programmdatei. Die Projekte bleiben in
-   diesem separaten Ordner.
-   Beim ersten Start von Version 2.0 werden alte Projekte automatisch
-   umgewandelt. Vorher wird von jedem Projekt eine Sicherheitskopie
-   (Dateiendung .json.v1-backup) im selben Ordner angelegt.
+  building-templates\   Eigene Häuser und deine Fassung der Neumühle
+  projects\             Projekte mit Zimmern, Betten, Teilnehmern,
+                        Regeln und dem letzten Belegungsplan
+  previous\             Unterordner der beiden Ordner oben mit je
+                        einer Sicherung des vorherigen Speicherstands
+  backups\v2.4.0\       Erste beim Start dieser Version vorgefundene
+                        Fassung jeder Datei vor einer Umwandlung
 
-5. Excel-Listen:
-   Du kannst Teilnehmerlisten als Excel- oder CSV-Datei jederzeit
-   über den Button "Excel/CSV Import" direkt in dein Programm laden.
+  Die Daten bleiben auch nach einem Programmupdate erhalten.
+  Sicherungen können ältere, im Projekt gelöschte Angaben enthalten.
 
-6. Neu in Version 2.0:
-   - Die Schalter "Geschlechtertrennung" und "Paare im selben Zimmer"
-     funktionieren jetzt unabhängig voneinander. Sind beide an, dürfen
-     angemeldete Paare (gleiche Paar-ID) trotzdem zusammen schlafen.
-   - Paare, Gruppen und Geschlechtertrennung werden bei der Verteilung
-     wirklich berücksichtigt.
-   - Personen ohne Bett werden mit Grund angezeigt.
+Sichern und auf einen anderen PC mitnehmen
+  Auf der Startseite „Daten sichern & einlesen“ wählen.
+  „Nur Häuser“ enthält auch Projektzimmer, ohne Teilnehmer und Pläne.
+  „Alle Daten mit Teilnehmern“ enthält alle geladenen Projekte und
+  gespeicherten Häuser. Die JSON-Datei findest du in den Downloads.
+  Die Datei ist unverschlüsselt. Bewahre sie geschützt auf.
+  Für eine separate Sicherung eine Kopie auf einem zweiten, geschützten
+  Datenträger ablegen. Es gibt keinen automatischen PC-Abgleich.
 
-7. Neu in Version 2.1:
-   - Fertige Gebäude-Vorlage "Seminarhaus Neumühle" (11 Zimmer, 45 Betten):
-     Reiter "Gebäude & Betten" -> "Gebäudevorlagen"
-     -> "Seminarhaus Neumühle" -> "Übernehmen".
+  Auf dem Ziel-PC „Daten sichern & einlesen“, „Datei auswählen“ und
+  „Als Kopie einlesen“ anklicken. Es wird nichts überschrieben.
+  Auch einzelne .json-Dateien aus den Sicherungsordnern sind geeignet.
 
-8. Neu in Version 2.2:
-   - Beim Excel-Import siehst du die Zeilenzahl und kannst zurückgehen.
-   - Teilnehmer lassen sich einzeln, in Gruppen oder alle auf einmal löschen.
-   - Zimmer lassen sich in Gebäuden und in eigenen Vorlagen bearbeiten.
-   - Vor der Berechnung siehst du Gebäude, Betten und Regeln. Ändert
-     sich etwas, bleibt der letzte Plan als "veraltet" erhalten.
+Aktualisieren
+  Zuerst offene Änderungen speichern. Oben rechts die Version anklicken,
+  „Nach Updates suchen“ und „Jetzt automatisch aktualisieren“ wählen.
+  Danach die Versionsnummer prüfen. Zum Aktualisieren braucht die App
+  Internet. Die gespeicherten Daten werden nicht an GitHub gesendet.
 
-9. Neu in Version 2.2.1
-   - Das Musterprojekt und die mitgelieferten Gebäude A und B entfallen.
-     Ein unverändertes Musterprojekt wird als .muster-backup gesichert.
-     Bearbeitete Projekte und eigene Gebäudevorlagen bleiben erhalten.
+Dateien im entpackten Programmordner
+  ZuORDNER starten.vbs                  Startet die lokale Anwendung
+  Desktop-Verknuepfung erstellen.vbs     Richtet das Desktop-Symbol ein
+  ZuORDNER aktualisieren.vbs             Ersatzweg bei älteren Versionen
+  programm\zuordner-app.jar              Programm und Oberfläche
+  ANLEITUNG.txt                          Diese Anleitung
 
-10. Neu in Version 2.3
-   - Unter "Gebäude & Betten" beim Zimmer auf "Zimmer & Betten
-     bearbeiten" klicken. Mit "+ Bodenmatratze" einen Platz hinzufügen
-     und "Zimmer speichern" wählen. Hier lässt sich auch die Bettart
-     für jeden Schlafplatz einzeln ändern.
-   - "Alle Bettarten" filtert die Ansicht. Für die Zuteilung im
-     Regel-Editor eine eigene Regel für die gewünschte Bettart anlegen.
-   - In "Gebäudevorlagen" gibt es drei Möglichkeiten.
-     "Übernehmen" legt ein eigenes Gebäude im geöffneten Projekt an.
-     "Bearbeiten" ändert die Vorlage für künftige Übernahmen.
-     "Kopie erstellen" speichert eine weitere, unabhängige Vorlage.
-   - Die bearbeitete Neumühle bleibt bei Updates auf diesem Rechner
-     im gleichen Windows-Konto erhalten. "Original wiederherstellen"
-     entfernt nach Bestätigung nur die Anpassung der Basisvorlage.
-
-Viel Freude mit ZuORDNER!
-===================================================
+  Lass den Programmordner nach dem Einrichten am selben Ort.
+  Die JAR-Datei musst du nicht selbst öffnen oder verschicken.

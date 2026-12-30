@@ -1,22 +1,11 @@
 package de.zuordner.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import de.zuordner.model.Bed;
-import de.zuordner.model.Building;
-import de.zuordner.model.Project;
-import de.zuordner.model.Room;
+import de.zuordner.model.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -33,69 +22,29 @@ import java.util.concurrent.ConcurrentHashMap;
 public class BuildingTemplateRepository {
 
     private final Map<String, Building> templates = new ConcurrentHashMap<>();
-    private final ObjectMapper objectMapper;
-    private final Path storageDir;
+    private final DataFiles<Building> files;
     private final ProjectRepository projectRepository;
 
-    /**
-     * Wird von Spring Boot benutzt ({@code @Autowired} = "diesen Konstruktor nehmen",
-     * nötig, weil es zwei Konstruktoren gibt). Speicherort wie bei den Projekten:
-     * %APPDATA%\ZuORDNER\data\building-templates bzw. data/building-templates.
-     */
     @Autowired
-    public BuildingTemplateRepository(ProjectRepository projectRepository) {
-        this(projectRepository, defaultStorageDir());
+    public BuildingTemplateRepository(ProjectRepository projects, @Value("${zuordner.version}") String version) {
+        this(projects, DataFiles.root().resolve("building-templates"), version);
     }
 
-    /** Speicherort selbst festlegen – für automatische Tests mit temporärem Ordner. */
-    public BuildingTemplateRepository(ProjectRepository projectRepository, Path storageDir) {
-        this.projectRepository = projectRepository;
-        this.objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-        this.storageDir = storageDir;
-
-        initStorage();
-        loadTemplatesFromDisk();
+    public BuildingTemplateRepository(ProjectRepository projects, Path directory) {
+        this(projects, directory, null);
     }
 
-    private static Path defaultStorageDir() {
-        String appData = System.getenv("APPDATA");
-        if (appData != null && !appData.trim().isEmpty()) {
-            return Paths.get(appData, "ZuORDNER", "data", "building-templates");
-        }
-        return Paths.get("data", "building-templates");
+    public BuildingTemplateRepository(ProjectRepository projects, Path directory, String version) {
+        projectRepository = projects;
+        files = new DataFiles<>(directory, Building.class);
+        files.load(version, (path, building) -> {
+            building.getAllBeds(); // Auch beschädigte Zimmer bereits beim Laden erkennen.
+            templates.put(building.getId(), building);
+        });
     }
 
-    private void initStorage() {
-        try {
-            if (!Files.exists(storageDir)) {
-                Files.createDirectories(storageDir);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    private void loadTemplatesFromDisk() {
-        try {
-            File dir = storageDir.toFile();
-            if (dir.exists() && dir.isDirectory()) {
-                File[] files = dir.listFiles((d, name) -> name.endsWith(".json"));
-                if (files != null) {
-                    for (File f : files) {
-                        try {
-                            Building template = objectMapper.readValue(f, Building.class);
-                            if (template != null && template.getId() != null) {
-                                templates.put(template.getId(), template);
-                            }
-                        } catch (Exception e) {
-                            System.err.println("Fehler beim Laden der Gebäude-Vorlage " + f.getName() + ": " + e.getMessage());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public List<String> getLoadWarnings() {
+        return files.warnings();
     }
 
     /** Alle gespeicherten Vorlagen (ohne die Gebäude aus Projekten). */
@@ -149,45 +98,23 @@ public class BuildingTemplateRepository {
         if (building.getId() == null || building.getId().trim().isEmpty()) {
             building.setId(UUID.randomUUID().toString());
         }
-        saveTemplateToDisk(building);
-        templates.put(building.getId(), building);
-        return building;
+        String id = building.getId();
+        try {
+            files.save(id, building);
+            templates.put(id, building);
+            return building;
+        } catch (RuntimeException e) {
+            templates.computeIfPresent(id, (key, ignored) -> files.lastSaved(key));
+            throw e;
+        }
     }
 
     /** Bei einer Basisvorlage wird nur die lokale Anpassung entfernt. */
     public synchronized boolean deleteTemplate(String id) {
         if (!templates.containsKey(id)) return false;
-        try {
-            Files.deleteIfExists(templatePath(id));
-            templates.remove(id);
-            return true;
-        } catch (IOException e) {
-            throw new UncheckedIOException("Vorlage konnte nicht entfernt werden.", e);
-        }
-    }
-
-    private Path templatePath(String id) {
-        if (id.contains("/") || id.contains("\\") || id.contains(":")) throw new IllegalArgumentException("Ungültige Vorlagen-ID");
-        return storageDir.resolve(id + ".json");
-    }
-
-    private void saveTemplateToDisk(Building building) {
-        Path target = templatePath(building.getId());
-        try {
-            Path temp = Files.createTempFile(storageDir, "vorlage-", ".tmp");
-            try {
-                objectMapper.writeValue(temp.toFile(), building);
-                try {
-                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } finally {
-                Files.deleteIfExists(temp);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Vorlage konnte nicht gespeichert werden.", e);
-        }
+        files.delete(id);
+        templates.remove(id);
+        return true;
     }
 
     /**

@@ -39,23 +39,23 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
     select(updated.buildings[updated.buildings.length - 1].id);
   };
   const addBuilding = async () => {
-    if (!newName.trim()) { setError('Bitte gib einen Gebäudenamen ein.'); return; }
+    if (!newName.trim()) { setError('Bitte gib einen Hausnamen ein.'); return; }
     try {
       showLatest(await api.addBuilding(project.id, {name:newName.trim(), rooms:[]}));
       setNewName('');
-    } catch { setError('Das Gebäude konnte nicht angelegt werden.'); }
+    } catch { setError('Das Haus konnte nicht angelegt werden.'); }
   };
   const importBuilding = async (building: Building) => {
     showLatest(await api.importBuildingToProject(project.id, building));
     setNotice(`„${building.name}“ wurde als unabhängige Kopie übernommen.`);
   };
   const removeBuilding = async (building: Building) => {
-    if (!confirm(`Gebäude „${building.name}“ aus dem Projekt löschen?`)) return;
+    if (!confirm(`Haus „${building.name}“ aus dem Projekt löschen?`)) return;
     try {
       const updated = await api.deleteBuilding(project.id, building.id);
       onProjectUpdate(updated);
       if (building.id === selectedId) select(updated.buildings[0]?.id);
-    } catch { setError('Das Gebäude konnte nicht gelöscht werden.'); }
+    } catch { setError('Das Haus konnte nicht gelöscht werden.'); }
   };
   const removeRoom = async (roomId: string, name: string) => {
     if (!confirm(`Zimmer „${name}“ und alle zugehörigen Schlafplätze löschen?`)) return;
@@ -67,7 +67,7 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
     setError('');
     if (editor.mode === 'saveAs') {
       const saved = await api.copyBuildingTemplate(draft);
-      setNotice(`„${saved.name}“ wurde als eigene Vorlage gespeichert.`);
+      setNotice(`„${saved.name}“ wurde unter „Meine Häuser“ gespeichert.`);
       return;
     }
     const {name, floor, girlsRoom, boysRoom, beds} = draft.rooms[0];
@@ -85,12 +85,12 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
       <div className="flex items-start sm:items-center justify-between flex-wrap gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            <Building2 className="size-7 text-indigo-400" /> Gebäude &amp; Betten
+            <Building2 className="size-7 text-indigo-400" /> Häuser &amp; Betten
           </h2>
-          <p className="text-slate-400 text-sm mt-1">Verwalte Zimmer und Schlafplätze für „{project.name}“.</p>
+          <p className="text-slate-400 text-sm mt-1">Änderungen hier gelten nur für „{project.name}“. Mit „Als Haus speichern“ kannst du die Zimmer auch für spätere Projekte übernehmen.</p>
         </div>
         <button onClick={() => setLibrary(true)} className={primary}>
-          <FolderDown className="size-4" /> Gebäudevorlagen
+          <FolderDown className="size-4" /> Haus hinzufügen
         </button>
       </div>
       {error && <p role="alert" className="text-rose-300 text-sm">{error}</p>}
@@ -99,7 +99,7 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
       </p>}
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] items-start">
         <aside className="space-y-3">
-          <h3 className="font-semibold text-sm text-slate-300">Gebäude ({project.buildings.length})</h3>
+          <h3 className="font-semibold text-sm text-slate-300">Häuser ({project.buildings.length})</h3>
           {project.buildings.map(building => {
             const count = building.rooms.reduce((n,r) => n + r.beds.length,0);
             const active = building.id === selected.id;
@@ -113,19 +113,19 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
                     <div className="text-xs mt-1 text-slate-400">{building.rooms.length} Zimmer · {count} {count === 1 ? 'Platz' : 'Plätze'}</div>
                   </div>
                 </button>
-                <button title="Gebäude löschen" aria-label={`Gebäude ${building.name} löschen`} onClick={() => removeBuilding(building)} className={removeButton}>
+                <button title="Haus löschen" aria-label={`Haus ${building.name} löschen`} onClick={() => removeBuilding(building)} className={removeButton}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
             );
           })}
           <form onSubmit={event => {event.preventDefault(); void addBuilding();}} className="pt-1 space-y-2">
-            <label className="block text-xs text-slate-400" htmlFor="building-name">Neues Gebäude</label>
+            <label className="block text-xs text-slate-400" htmlFor="building-name">Neues Haus im Projekt</label>
             <div className="flex gap-2">
-              <input id="building-name" required placeholder="Gebäudename" value={newName}
+              <input id="building-name" required placeholder="Hausname" value={newName}
                 onChange={e => { setNewName(e.target.value); setError(''); }}
                 className="w-full min-w-0 rounded-lg bg-slate-900 px-3 py-2 text-sm border border-slate-700 focus:outline-none focus:border-indigo-400" />
-              <button type="submit" className={secondary} aria-label="Gebäude anlegen" title="Gebäude anlegen"><Plus className="size-4" /></button>
+              <button type="submit" className={secondary} aria-label="Haus anlegen" title="Haus anlegen"><Plus className="size-4" /></button>
             </div>
           </form>
         </aside>
@@ -133,9 +133,9 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
         {!selected ? (
           <section className="glass-panel p-8 sm:p-12 rounded-2xl text-center space-y-4">
             <Building2 className="size-9 mx-auto text-indigo-300" />
-            <h3 className="text-lg font-semibold">Noch keine Gebäude in diesem Projekt</h3>
-            <p className="text-slate-400 text-sm">Lege ein Gebäude an oder übernimm eines aus einer Vorlage oder einem anderen Projekt.</p>
-            <button onClick={() => setLibrary(true)} className={secondary}><FolderDown className="size-4" /> Vorlage wählen</button>
+            <h3 className="text-lg font-semibold">Noch keine Häuser in diesem Projekt</h3>
+            <p className="text-slate-400 text-sm">Wähle ein gespeichertes Haus oder lege ein Haus nur für dieses Projekt an.</p>
+            <button onClick={() => setLibrary(true)} className={secondary}><FolderDown className="size-4" /> Haus wählen</button>
           </section>
         ) : (
           <section className="space-y-4 min-w-0">
@@ -143,7 +143,7 @@ export function BuildingManager({ project, onProjectUpdate }: BuildingManagerPro
               <h3 className="font-semibold text-lg min-w-0 break-words">{selected.name}</h3>
               <div className="flex flex-wrap gap-2">
                 <button className={secondary} onClick={() => setEditor({mode:'saveAs'})}>
-                  <Bookmark className="size-4" /> Als Vorlage speichern
+                  <Bookmark className="size-4" /> Als Haus speichern
                 </button>
                 <button className={primary} onClick={() => setEditor({mode:'newRoom'})}>
                   <Plus className="size-4" /> Zimmer hinzufügen

@@ -23,13 +23,9 @@ import java.util.*;
  *   POST /calculate     -> Optimierung starten, Ergebnis im Projekt speichern
  *   POST /override      -> Zuordnungen von Hand setzen (aktuell nicht im Frontend benutzt)
  *   GET  /export/excel  -> Belegungsplan als .xlsx-Datei herunterladen
- *
- * {@code @CrossOrigin(origins = "*")}: Erlaubt Aufrufe auch von einer anderen
- * Adresse (z.B. vom Vite-Entwicklungsserver auf Port 5173).
  */
 @RestController
 @RequestMapping("/api/projects/{projectId}/assignment")
-@CrossOrigin(origins = "*")
 public class AssignmentController {
 
     private final AssignmentService assignmentService;

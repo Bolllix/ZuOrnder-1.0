@@ -45,7 +45,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @RestController
 @RequestMapping("/api/system")
-@CrossOrigin(origins = "*")
 public class SystemController {
 
     /** Hier liegt die "offizielle" neueste Versionsnummer (Release-Kanal = main-Branch). */
@@ -92,7 +91,7 @@ public class SystemController {
      * Desktop-Modus = Programm läuft lokal unter Windows (nicht auf dem Render.com-Server).
      * Nur dort ergibt ein automatisches Update Sinn.
      */
-    private boolean isDesktopMode() {
+    static boolean isDesktopMode() {
         boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
         boolean isRender = System.getenv("RENDER") != null;
         return isWindows && !isRender;

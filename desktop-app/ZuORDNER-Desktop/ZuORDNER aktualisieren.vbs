@@ -7,16 +7,23 @@ jarPath = currentDir & "\programm\zuordner-app.jar"
 tempPath = currentDir & "\programm\zuordner-app.jar.download"
 jarUrl = "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar"
 
-ans = MsgBox("Möchten Sie ZuORDNER jetzt auf die neueste Version aktualisieren?" & vbCrLf & vbCrLf & "Ihre gespeicherten Gebäude, Räume und Teilnehmer bleiben dabei zu 100% erhalten.", vbQuestion + vbYesNo, "ZuORDNER Update")
+ans = MsgBox("Jetzt die neueste Version von ZuORDNER laden?" & vbCrLf & vbCrLf & "Ihre Daten sind getrennt vom Programm gespeichert.", vbQuestion + vbYesNo, "ZuORDNER Update")
 
 If ans = vbYes Then
-    ' PowerShell Befehl zum sauberen Herunterladen der neuen JAR
-    psCmd = "powershell -WindowStyle Hidden -Command ""$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (New-Object System.Net.WebClient).DownloadFile('" & jarUrl & "', '" & tempPath & "'); if ((Test-Path '" & tempPath & "') -and ((Get-Item '" & tempPath & "').Length -gt 10000000)) { Move-Item -Force '" & tempPath & "' '" & jarPath & "'; exit 0 } else { Remove-Item -Force '" & tempPath & "' -ErrorAction SilentlyContinue; exit 1 }"""
-    
+    Set procEnv = WshShell.Environment("Process")
+    procEnv("ZUORDNER_JAR") = jarPath
+    procEnv("ZUORDNER_DOWNLOAD") = tempPath
+    psCmd = "powershell -NoProfile -WindowStyle Hidden -Command ""$ErrorActionPreference = 'Stop'; " & _
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " & _
+        "$web = New-Object System.Net.WebClient; $tmp = $env:ZUORDNER_DOWNLOAD; " & _
+        "$meta = $web.DownloadString('https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/version.json?t=' + [DateTime]::UtcNow.Ticks) | ConvertFrom-Json; " & _
+        "$web.DownloadFile('" & jarUrl & "?v=' + $meta.version, $tmp); " & _
+        "if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $meta.sha256) { exit 1 }; " & _
+        "Move-Item -LiteralPath $tmp -Destination $env:ZUORDNER_JAR -Force; exit 0"""
     ret = WshShell.Run(psCmd, 0, True)
-    
+
     If ret = 0 Then
-        ansStart = MsgBox("ZuORDNER wurde erfolgreich auf den neuesten Stand gebracht!" & vbCrLf & vbCrLf & "Möchten Sie das Programm jetzt direkt starten?", vbInformation + vbYesNo, "Update erfolgreich")
+        ansStart = MsgBox("ZuORDNER wurde erfolgreich auf den neuesten Stand gebracht!" & vbCrLf & vbCrLf & "Programm jetzt starten?", vbInformation + vbYesNo, "Update erfolgreich")
         If ansStart = vbYes Then
             WshShell.Run "wscript.exe """ & currentDir & "\ZuORDNER starten.vbs"""
         End If

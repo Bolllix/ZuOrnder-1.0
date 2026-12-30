@@ -32,7 +32,6 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping("/api/projects/{projectId}/rules")
-@CrossOrigin(origins = "*")
 public class RuleController {
 
     private final ProjectRepository projectRepository;

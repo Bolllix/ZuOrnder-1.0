@@ -12,6 +12,8 @@
 import axios from 'axios';
 import type {
   Project,
+  StorageInfo,
+  Backup,
   Person,
   DynamicRule,
   NewDynamicRule,
@@ -32,6 +34,13 @@ import type {
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 export const api = {
+  getStorage: async (): Promise<StorageInfo> => (await axios.get(`${API_BASE}/storage`)).data,
+  exportData: async (housesOnly: boolean): Promise<Backup> =>
+    (await axios.get(`${API_BASE}/storage/export`, { params: { housesOnly } })).data,
+  importData: async (backup: Backup): Promise<{houses: number; projects: number}> =>
+    (await axios.post(`${API_BASE}/storage/import`, backup)).data,
+  createWithHouse: async (name: string, description: string, building: Building): Promise<Project> =>
+    (await axios.post(`${API_BASE}/projects/from-building`, { name, description, building })).data,
   // --------------------------------------------------------------------------
   // Projekte
   // --------------------------------------------------------------------------

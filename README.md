@@ -1,18 +1,35 @@
 # ZuORDNER – Webanwendung zur automatisierten Zimmer- & Bettenzuordnung
 
-**Version 2.3.0** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
+**Version 2.4.0** · Was ist neu? → [CHANGELOG.md](CHANGELOG.md)
 
 Eine datengetriebene Anwendung zur optimalen Verteilung von Teilnehmern auf verfügbare Räume und Betten in Jugendherbergen und Unterkünften. Läuft als Webanwendung oder als Windows-Desktop-Programm (Ordner `desktop-app/`).
 
 ---
+
+## Einstieg unter Windows
+
+[Windows-Paket](https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop.zip) vollständig entpacken und einmal `Desktop-Verknuepfung erstellen.vbs` ausführen. Zum Starten genügt danach das Desktop-Symbol. Java ab Version 17 ist erforderlich. [Anleitung und Dateiübersicht](desktop-app/ZuORDNER-Desktop/ANLEITUNG.txt)
+
+Unter **Meine Häuser** die Zimmer und Betten einrichten und „Haus speichern“ wählen. „Projekt starten“ erzeugt für jede Freizeit eine unabhängige Kopie. Unter **Meine Projekte** lässt sich ein bestehendes Gebäude mit „Als Haus speichern“ wiederverwenden.
+
+Die Windows-App läuft auf dem eigenen PC. Die Oberfläche öffnet sich über `localhost:8080`. Jeder PC und jedes Windows-Konto hat einen eigenen Datenbestand. Die Versionsprüfung und der Programmdownload verwenden GitHub. Projekt- und Hausdaten bleiben lokal.
+
+| Pfad unter `%APPDATA%\ZuORDNER\data` | Inhalt |
+| --- | --- |
+| `building-templates\` | Gespeicherte Häuser einschließlich der angepassten Neumühle |
+| `projects\` | Eine Datei je Projekt einschließlich Zimmern, Betten, Teilnehmern, Regeln und letztem Plan |
+| `building-templates\previous\` und `projects\previous\` | Voriger Stand pro Datei, beim ersten Speichern eine Kopie des ersten Stands |
+| `backups\v2.4.0\` | Erste beim Start dieser Version vorgefundene Fassung pro Datei vor der Migration |
+
+Über **Daten sichern & einlesen** lassen sich Häuser oder alle geladenen Daten als JSON-Datei übertragen. Beim Einlesen werden Kopien angelegt. Auch einzelne Projekt- oder Hausdateien aus Sicherungsordnern sind geeignet. Die Dateien sind unverschlüsselt. Sicherungen können frühere Teilnehmerdaten enthalten. Für Schutz vor einem Festplattenausfall eine Kopie getrennt aufbewahren.
 
 ## 🚀 Highlights & Kernfunktionen
 
 1. **Visuelle Gebäude- & Einzelbettenverwaltung**
    * „Zimmer & Betten bearbeiten“ öffnet die einzelnen Schlafplätze. Einzelbett, Unterbett, Oberbett und Bodenmatratze zählen jeweils als ein Platz. Ein vollständiges Etagen- oder Doppelbett fügt zwei Plätze hinzu.
    * Der Bettartfilter in der Zimmerliste und im Belegungsplan ändert nur die Ansicht. Für die Zuteilung kann eine eigene Regel jede Bettart gezielt bevorzugen, vermeiden oder ausschließen. Beide Excel-Tabellen enthalten eine filterbare Spalte „Bettart“.
-   * Unter „Gebäude & Betten“ → „Gebäudevorlagen“ steht das **Seminarhaus Neumühle** mit ursprünglich 11 Zimmern und 45 Betten bereit. „Bearbeiten“ speichert eine lokale Fassung für künftige Übernahmen. Unter Windows bleibt sie in `%APPDATA%\ZuORDNER\data\building-templates` bei Updates erhalten. „Original wiederherstellen“ entfernt nach Bestätigung nur die lokale Anpassung.
-   * „Übernehmen“ fügt ein eigenständiges Gebäude ins aktuelle Projekt ein. „Kopie erstellen“ legt eine weitere Vorlage an. Bereits übernommene Gebäude bleiben bei Änderungen an der Vorlage unverändert.
+   * Unter „Meine Häuser“ steht das **Seminarhaus Neumühle** mit ursprünglich 11 Zimmern und 45 Betten bereit. „Bearbeiten“ speichert eine lokale Fassung für künftige Übernahmen. Unter Windows bleibt sie in `%APPDATA%\ZuORDNER\data\building-templates` bei Updates erhalten. „Original wiederherstellen“ entfernt nach Bestätigung nur die lokale Anpassung.
+   * „Übernehmen“ fügt ein eigenständiges Gebäude ins aktuelle Projekt ein. „Kopie erstellen“ legt ein weiteres Haus an. Bereits übernommene Gebäude bleiben bei Änderungen an der Vorlage unverändert.
 
 2. **Regelsystem (ohne Codeänderungen)**
    * **4 Praxis-Standards mit eigenem Schalter**, die sich gegenseitig nicht beeinflussen:
@@ -90,6 +107,10 @@ Bleibt Version 2.0 oder 2.1 nach dem Neustart unverändert, kann die alte App de
 
 | Methode | Endpunkt | Beschreibung |
 | :--- | :--- | :--- |
+| `GET` | `/api/storage` | Lokaler Betriebsmodus und Warnungen beim Laden |
+| `GET` | `/api/storage/export?housesOnly=true` | Häuser ohne Teilnehmer, mit `false` alle geladenen Daten |
+| `POST` | `/api/storage/import` | Sicherung als Kopien einlesen |
+| `POST` | `/api/projects/from-building` | Neues Projekt mit unabhängiger Hauskopie |
 | `GET` | `/api/projects` | Liste aller Projekte abrufen |
 | `POST` | `/api/projects` | Neues Projekt anlegen |
 | `DELETE` | `/api/projects/{id}` | Projekt löschen |

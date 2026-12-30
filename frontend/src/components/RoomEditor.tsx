@@ -3,7 +3,7 @@ import { BedSingle, Check, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import type { Bed, BedType, Building, Room } from '../types';
 import { bedLabels, bedTypes } from './bedOptions';
 
-type Mode = 'room' | 'newRoom' | 'edit' | 'copy' | 'saveAs';
+type Mode = 'room' | 'newRoom' | 'edit' | 'copy' | 'saveAs' | 'create';
 interface RoomEditorProps {
   building: Building;
   mode: Mode;
@@ -129,23 +129,35 @@ export function RoomEditor({ building, mode, roomId, isBase, onClose, onSave }: 
   const [name, setName] = useState(mode === 'copy' ? `${building.name} (Kopie)` : building.name);
   const [rooms, setRooms] = useState<Room[]>(() => mode === 'newRoom' ? [blankRoom(building)] :
     mode === 'room' ? building.rooms.filter(room => room.id === roomId) : building.rooms);
+  const initial = useRef({name, rooms});
+  const changed = initial.current.name !== name || initial.current.rooms !== rooms;
+  const cancel = () => {
+    if (!saving && (!changed || confirm('Ungespeicherte Änderungen verwerfen?'))) onClose();
+  };
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed]);
   const [selected, setSelected] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const room = rooms[selected];
   const invalid = rooms.findIndex(r => !r.name.trim() || !Number.isInteger(r.floor) || r.beds.some(b => !b.name.trim()));
-  const title = {room: 'Zimmer bearbeiten', newRoom: 'Zimmer hinzufügen', edit: 'Vorlage bearbeiten',
-    copy: 'Kopie erstellen', saveAs: 'Als Vorlage speichern'}[mode];
+  const title = {room: 'Zimmer bearbeiten', newRoom: 'Zimmer hinzufügen', edit: 'Haus bearbeiten', create: 'Haus anlegen',
+    copy: 'Kopie erstellen', saveAs: 'Als Haus speichern'}[mode];
   const subtitle = !template ? building.name : isBase
     ? 'Deine Fassung bleibt bei Updates erhalten. Das Original kannst du jederzeit wiederherstellen.'
-    : mode === 'edit' ? 'Änderungen gelten für die nächste Übernahme. Bestehende Projekte bleiben unverändert.'
-      : 'Du speicherst eine eigene Vorlage. Die Quelle bleibt unverändert.';
+    : mode === 'create' ? 'Gib dem Haus einen Namen und füge Zimmer hinzu. Mit „Haus speichern“ sicherst du alle Zimmer zusammen.'
+    : mode === 'edit' ? 'Die Änderungen gelten für neue Projekte. Bestehende Projekte bleiben unverändert.'
+      : 'Das Haus wird separat unter „Meine Häuser“ gespeichert. Die Quelle bleibt unverändert.';
   const addRoom = () => {
     setRooms([...rooms, blankRoom({ ...building, rooms })]);
     setSelected(rooms.length);
   };
   const removeRoom = () => {
-    if (!confirm(`Zimmer „${room.name}“ mit allen Schlafplätzen aus der Vorlage entfernen?`)) return;
+    if (!confirm(`Zimmer „${room.name}“ mit allen Schlafplätzen aus dem Haus entfernen?`)) return;
     setRooms(rooms.filter((_, i) => i !== selected));
     setSelected(Math.max(0, Math.min(selected, rooms.length - 2)));
   };
@@ -178,7 +190,7 @@ export function RoomEditor({ building, mode, roomId, isBase, onClose, onSave }: 
   };
 
   return (
-    <dialog ref={dialog} aria-labelledby="room-editor-title" onCancel={e => {e.preventDefault(); if (!saving) onClose();}}
+    <dialog ref={dialog} aria-labelledby="room-editor-title" onCancel={e => {e.preventDefault(); cancel();}}
       className={`m-auto w-[96vw] max-h-[94dvh] rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 shadow-xl backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm ${template ? 'max-w-5xl' : 'max-w-2xl'}`}>
       <form className="flex flex-col max-h-[92dvh]" onSubmit={event => {event.preventDefault(); void submit();}}>
         <div className="flex justify-between items-start gap-3 p-4 sm:px-6 border-b border-slate-700">
@@ -186,15 +198,15 @@ export function RoomEditor({ building, mode, roomId, isBase, onClose, onSave }: 
             <h2 id="room-editor-title" className="text-lg font-semibold">{title}</h2>
             <p className="mt-1 text-slate-400 text-sm break-words">{subtitle}</p>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} aria-label="Schließen" className="p-1 text-slate-400 hover:text-white">
+          <button type="button" onClick={cancel} disabled={saving} aria-label="Schließen" className="p-1 text-slate-400 hover:text-white">
             <X className="size-5" />
           </button>
         </div>
         <div className="min-h-0 overflow-y-auto">
           <fieldset disabled={saving} className="min-w-0">
             {template && <label className="flex flex-wrap sm:flex-nowrap sm:items-center gap-2 sm:gap-4 px-4 sm:px-6 py-3 bg-slate-950/30 border-b border-slate-700 text-sm">
-              <span className="shrink-0">Name der Vorlage</span>
-              <input aria-label="Name der Vorlage" required value={name} onChange={e => setName(e.target.value)} className={input} />
+              <span className="shrink-0">Name des Hauses</span>
+              <input aria-label="Name des Hauses" required value={name} onChange={e => setName(e.target.value)} className={input} />
               <span className="shrink-0 text-xs text-slate-400">{rooms.length} Zimmer · {rooms.reduce((sum,r) => sum + r.beds.length,0)} Plätze</span>
             </label>}
             <div className={template ? 'md:grid md:grid-cols-[14rem_minmax(0,1fr)]' : ''}>
@@ -225,18 +237,19 @@ export function RoomEditor({ building, mode, roomId, isBase, onClose, onSave }: 
                     className="mt-5 text-xs inline-flex items-center gap-1.5 text-rose-300 hover:text-rose-200">
                     <Trash2 className="size-3.5" /> Zimmer entfernen
                   </button>}
-                </> : <p className="text-sm text-slate-400">Diese Vorlage enthält noch keine Zimmer.</p>}
+                </> : <p className="text-sm text-slate-400">Dieses Haus hat noch keine Zimmer. Klicke auf „Zimmer hinzufügen“, um das erste Zimmer einzurichten.</p>}
               </div>
             </div>
           </fieldset>
         </div>
         {error && <p role="alert" className="text-sm text-rose-300 px-5 py-2">{error}</p>}
         <div className="flex flex-wrap justify-end items-center gap-3 px-4 py-3 sm:px-6 border-t border-slate-700 text-sm font-medium">
-          <button type="button" onClick={onClose} disabled={saving} className="mr-auto text-slate-300 hover:text-white">Abbrechen</button>
+          <button type="button" onClick={cancel} disabled={saving} className="mr-auto text-slate-300 hover:text-white">Abbrechen</button>
+          {changed && <span className="text-xs text-amber-200">Noch nicht gespeichert</span>}
           <button type="submit" disabled={!name.trim() || saving}
             className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50">
             <Check className="size-4" />
-            {saving ? 'Speichern …' : !template ? 'Zimmer speichern' : mode === 'copy' ? 'Kopie speichern' : 'Vorlage speichern'}
+            {saving ? 'Speichern …' : !template ? 'Zimmer speichern' : mode === 'copy' ? 'Kopie speichern' : 'Haus speichern'}
           </button>
         </div>
       </form>

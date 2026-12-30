@@ -1,7 +1,7 @@
 {
-  "version": "2.3.0",
-  "buildDate": "2026-12-29",
-  "notes": "Bodenmatratzen, Einzelbetten, Ober- und Unterbetten lassen sich im Zimmer hinzufügen, ändern und filtern. Unter „Gebäudevorlagen“ kannst du die Neumühle bearbeiten, als Kopie speichern oder ins Projekt übernehmen. Deine Anpassungen bleiben bei Updates erhalten.",
+  "version": "2.4.0",
+  "buildDate": "2026-12-30",
+  "notes": "Neue Startseite „Häuser & Projekte“. Richte Zimmer einmal ein und starte daraus beliebig viele Projekte. Deine bisherigen Projekte und Häuser bleiben im Windows-Konto gespeichert. Automatische Sicherungen und Dateiübertragung für Häuser oder alle Daten sind jetzt verfügbar.",
   "jarUrl": "https://raw.githubusercontent.com/Bolllix/ZuOrnder-1.0/main/desktop-app/ZuORDNER-Desktop/programm/zuordner-app.jar",
-  "sha256": "d3d8236a47c2d54cd2802983b2b8f6120d166fba828c3c016d02dd3b6c5903f2"
+  "sha256": "c90b9db198ce13de4c237bcf44ad6f46cd6057d86c87428e0a7ddfc572ec5d0b"
 }
